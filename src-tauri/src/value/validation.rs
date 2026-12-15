@@ -38,6 +38,13 @@ pub fn timestamp() -> AppResult<i64> {
 }
 
 #[must_use]
+pub fn normalize_note(value: Option<&str>) -> Option<String> {
+    value
+        .filter(|text| text.chars().any(|character| !character.is_whitespace()))
+        .map(str::to_owned)
+}
+
+#[must_use]
 pub fn normalize_body(value: &str) -> String {
     if value.chars().all(char::is_whitespace) {
         return String::new();

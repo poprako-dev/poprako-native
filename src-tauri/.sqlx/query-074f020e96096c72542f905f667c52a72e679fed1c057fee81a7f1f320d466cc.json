@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE unit SET position = ?, x_coord = ?, y_coord = ?, is_bubble = ?, is_flagged = ?, translated_text = ?, proofread_text = ?, is_proofread = ?, typography_note = ?, translation_note = ?, updated_at = ? WHERE id = ? AND page_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 13
+    },
+    "nullable": []
+  },
+  "hash": "074f020e96096c72542f905f667c52a72e679fed1c057fee81a7f1f320d466cc"
+}

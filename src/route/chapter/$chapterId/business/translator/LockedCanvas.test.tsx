@@ -62,6 +62,7 @@ function Harness(): ReactElement {
         preview={true}
         highQuality={false}
         creationEnabled={true}
+        autoFocusOnCreate={true}
         onDelete={() => undefined}
       />
       <LeaveGuard

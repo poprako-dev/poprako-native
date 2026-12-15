@@ -24,6 +24,8 @@ fn unit() -> UnitDraft {
         translated_text: " \t".to_owned(),
         proofread_text: "校对".to_owned(),
         is_proofread: true,
+        typography_note: None,
+        translation_note: None,
     }
 }
 

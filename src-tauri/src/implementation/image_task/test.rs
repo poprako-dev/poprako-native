@@ -203,6 +203,8 @@ async fn stale_revision_rejects_whole_image_replacement() -> Result<(), Box<dyn 
                 translated_text: "New draft".to_owned(),
                 proofread_text: String::new(),
                 is_proofread: false,
+                typography_note: None,
+                translation_note: None,
             }],
         },
     )

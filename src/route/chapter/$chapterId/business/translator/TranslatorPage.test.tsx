@@ -18,7 +18,11 @@ import {
 import { clearMocks, mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import { commands } from "@/bridge";
 import { commands as native } from "@/bridge/generated/bindings";
-import type { PageEditor, SavePageUnits } from "@/bridge/generated/bindings";
+import type {
+  ApplicationPreference,
+  PageEditor,
+  SavePageUnits,
+} from "@/bridge/generated/bindings";
 import { PreferenceContext } from "@/route/business/preference-context";
 import { TranslatorPage } from "./TranslatorPage";
 import { detail, preference } from "./editor-shortcut-test-fixture";
@@ -111,7 +115,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function open(): Promise<void> {
+async function open(
+  options: {
+    save?: (next: ApplicationPreference) => Promise<void>;
+  } = {},
+): Promise<void> {
   const root = createRootRoute({
     component: () => <TranslatorPage chapterId="chapter" />,
   });
@@ -125,7 +133,7 @@ async function open(): Promise<void> {
       <PreferenceContext.Provider
         value={{
           store: createStore(() => ({ preference })),
-          save: () => Promise.resolve(),
+          save: options.save ?? (() => Promise.resolve()),
         }}
       >
         <RouterProvider router={router} />
@@ -204,6 +212,29 @@ test("the real page buffers marks and text while its manual native save is pendi
   await screen.findByRole("button", { name: "保存，已保存" });
   expect(pages.get("page")?.units[1]?.translated_text).toBe("新的译文");
   expect(screen.getByAltText("第 1 页漫画")).toBeDefined();
+});
+
+test("toolbar toggles persist preferences while stats and note editing work in editable modes", async () => {
+  const save = vi
+    .fn<(next: ApplicationPreference) => Promise<void>>()
+    .mockResolvedValue(undefined);
+  await open({ save });
+  expect(screen.getByRole("button", { name: "页面单元统计" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "前进到下一个修改" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "隐藏预览" }));
+  expect(save).toHaveBeenCalledWith({
+    ...preference,
+    proofread_preview_visibility: "dimmed",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "创建标记后自动聚焦" }));
+  expect(save).toHaveBeenCalledWith({
+    ...preference,
+    auto_focus_on_create: false,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "注释编辑" }));
+  point(20);
+  expect(screen.getByRole("textbox", { name: "嵌字注释 1" })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: "翻校注释 1" })).toBeDefined();
 });
 
 test("turning the page during autosave cannot be turned into a save failure by another canvas pointerdown", async () => {

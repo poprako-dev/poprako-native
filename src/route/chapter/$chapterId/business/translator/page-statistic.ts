@@ -20,7 +20,9 @@ export function countUnits(
   const normalized = units.map(normalizedDraft);
   return {
     total: normalized.length,
-    translated: normalized.filter((unit) => unit.translated_text !== "").length,
+    translated: normalized.filter(
+      (unit) => unit.translated_text !== "" || unit.typography_note !== null,
+    ).length,
     confirmed: normalized.filter((unit) => unit.is_proofread).length,
     flagged: normalized.filter((unit) => unit.is_flagged).length,
     edited: normalized.filter(

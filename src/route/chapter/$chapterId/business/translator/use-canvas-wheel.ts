@@ -1,7 +1,12 @@
 import { useEffect } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import {
+  ZOOM_STEP,
+  zoomAt,
+  type PageTransform,
+} from "@/shared/utility/page-zoom";
 
-export type CanvasTransform = { scale: number; x: number; y: number };
+export type CanvasTransform = PageTransform;
 
 export function useCanvasWheel(
   container: RefObject<HTMLDivElement | null>,
@@ -24,24 +29,10 @@ export function useCanvasWheel(
       event.preventDefault();
       const bounds = node?.getBoundingClientRect();
       if (!bounds) return;
-      setTransform((current) => {
-        const scale = Math.max(
-          0.5,
-          Math.min(5, current.scale * (event.deltaY < 0 ? 1.08 : 0.92)),
-        );
-        const factor = scale / current.scale - 1;
-        return {
-          scale,
-          x:
-            current.x -
-            (event.clientX - bounds.left - bounds.width / 2 - current.x) *
-              factor,
-          y:
-            current.y -
-            (event.clientY - bounds.top - bounds.height / 2 - current.y) *
-              factor,
-        };
-      });
+      const direction = event.deltaY < 0 ? 1 : -1;
+      const factor = 1 + ZOOM_STEP * direction;
+      const anchor = { clientX: event.clientX, clientY: event.clientY };
+      setTransform((current) => zoomAt(current, factor, anchor, bounds));
     }
     node.addEventListener("wheel", wheel, { passive: false });
     return () => {

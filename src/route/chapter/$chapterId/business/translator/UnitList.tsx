@@ -6,6 +6,7 @@ import { normalizedDraft } from "./editor-session";
 import type { EditorSession, EditorState } from "./editor-session";
 import type { SymbolRequest } from "./SpecialCharsBar";
 import type { SpecialCharsBarController } from "./use-detachable-special-chars-bar";
+import type { CopyRequest } from "./use-copy-from-translation";
 import { useUnitReorder } from "./use-unit-reorder";
 import { UnitItem } from "./UnitItem";
 
@@ -17,6 +18,9 @@ type UnitListProps = {
   characterBar: SpecialCharsBarController;
   symbolRequest: SymbolRequest | null;
   onSymbolInserted?: (id: string) => void;
+  annotationEditing: boolean;
+  copyRequest: CopyRequest | null;
+  onCopyHandled: ((id: string) => void) | undefined;
   onDelete: (id: string) => void;
 };
 
@@ -28,6 +32,9 @@ export function UnitList({
   characterBar,
   symbolRequest,
   onSymbolInserted = () => undefined,
+  annotationEditing,
+  copyRequest,
+  onCopyHandled,
   onDelete,
 }: UnitListProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
@@ -113,6 +120,9 @@ export function UnitList({
               characterBar={characterBar}
               symbolRequest={symbolRequest}
               onSymbolInserted={onSymbolInserted}
+              annotationEditing={annotationEditing}
+              copyRequest={copyRequest}
+              onCopyHandled={onCopyHandled}
               pending={pending}
               dragging={drag.draggingUnitId === unit.id}
               dimmed={

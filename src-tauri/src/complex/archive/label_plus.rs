@@ -56,6 +56,8 @@ fn header(line: &str) -> AppResult<ArchiveUnit> {
         translated_text: String::new(),
         proofread_text: String::new(),
         is_proofread: false,
+        typography_note: None,
+        translation_note: None,
     })
 }
 

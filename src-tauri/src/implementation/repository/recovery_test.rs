@@ -55,6 +55,8 @@ async fn fixture() -> Result<(SqliteCoordinator, PathBuf, PageEditor), Box<dyn E
                     translated_text: "before".to_owned(),
                     proofread_text: String::new(),
                     is_proofread: false,
+                    typography_note: None,
+                    translation_note: None,
                 }],
             }],
         },

@@ -36,6 +36,8 @@ pub fn document(snapshot: &ExportSnapshot) -> ArchiveDocument {
                     translated_text: unit.translated_text.clone(),
                     proofread_text: unit.proofread_text.clone(),
                     is_proofread: unit.is_proofread,
+                    typography_note: unit.typography_note.clone(),
+                    translation_note: unit.translation_note.clone(),
                 })
                 .collect();
 

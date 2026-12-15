@@ -3,23 +3,24 @@ import {
   CircleSlash,
   Eye,
   FileType,
+  Focus,
   Image,
-  Loader2,
   Lock,
   MapPin,
-  Save,
+  MessageSquareMore,
 } from "lucide-react";
 import type { ComponentProps, ReactElement } from "react";
 import type { EditorSession, EditorState } from "./editor-session";
-import { isDirty } from "./editor-session";
 
 type ToolbarButtonProps = ComponentProps<"button"> & {
   label: string;
+  title?: string;
   active: boolean;
 };
 
 function ToolbarButton({
   label,
+  title,
   active,
   className = "",
   ...props
@@ -27,7 +28,7 @@ function ToolbarButton({
   return (
     <button
       type="button"
-      title={label}
+      title={title ?? label}
       aria-label={label}
       aria-pressed={active}
       className={`flex flex-1 items-center justify-center py-2 text-stone-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${active ? "bg-green-50 hover:bg-green-100" : "bg-white hover:bg-stone-100"} ${className}`}
@@ -47,6 +48,10 @@ type EditorToolbarProps = {
   onQuality: () => void;
   creationEnabled: boolean;
   onCreation: () => void;
+  autoFocusOnCreate: boolean;
+  onAutoFocus: () => void;
+  annotationEditing: boolean;
+  onAnnotationEditing: () => void;
 };
 
 export function EditorToolbar({
@@ -60,6 +65,10 @@ export function EditorToolbar({
   onQuality,
   creationEnabled,
   onCreation,
+  autoFocusOnCreate,
+  onAutoFocus,
+  annotationEditing,
+  onAnnotationEditing,
 }: EditorToolbarProps): ReactElement {
   const label =
     state.mode === "translation"
@@ -73,13 +82,6 @@ export function EditorToolbar({
       : state.mode === "proofreading"
         ? "readonly"
         : "translation";
-  const status = state.busy
-    ? "保存中"
-    : state.error
-      ? "保存失败，修改已保留"
-      : isDirty(state)
-        ? "待保存"
-        : "已保存";
   return (
     <div className="flex shrink-0 items-center border-b-2 border-unit-border bg-panel">
       <div className="flex w-full divide-x divide-stone-200">
@@ -117,22 +119,12 @@ export function EditorToolbar({
               <CircleSlash size={18} aria-hidden="true" />
             </ToolbarButton>
             <ToolbarButton
-              label={`保存，${status}`}
-              active={false}
-              disabled={state.locked || state.busy}
-              onClick={() => {
-                void session.save();
-              }}
+              label="创建标记后自动聚焦"
+              title={autoFocusOnCreate ? "关闭自动聚焦" : "开启自动聚焦"}
+              active={autoFocusOnCreate}
+              onClick={onAutoFocus}
             >
-              {state.busy ? (
-                <Loader2
-                  size={18}
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Save size={18} aria-hidden="true" />
-              )}
+              <Focus size={18} aria-hidden="true" />
             </ToolbarButton>
           </>
         )}
@@ -145,16 +137,21 @@ export function EditorToolbar({
           <Image size={18} aria-hidden="true" />
         </ToolbarButton>
         <ToolbarButton
-          label={preview ? "降低标记透明度" : "恢复标记透明度"}
+          label={preview ? "隐藏预览" : "显示预览"}
           active={preview}
           onClick={onPreview}
         >
           <Eye size={18} aria-hidden="true" />
         </ToolbarButton>
+        <ToolbarButton
+          label="注释编辑"
+          title={annotationEditing ? "关闭注释编辑" : "开启注释编辑"}
+          active={annotationEditing}
+          onClick={onAnnotationEditing}
+        >
+          <MessageSquareMore size={18} aria-hidden="true" />
+        </ToolbarButton>
       </div>
-      <span role="status" className="sr-only">
-        {status}
-      </span>
     </div>
   );
 }

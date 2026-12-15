@@ -43,6 +43,8 @@ pub fn draft(text: &str) -> UnitDraft {
         translated_text: text.to_owned(),
         proofread_text: String::new(),
         is_proofread: false,
+        typography_note: None,
+        translation_note: None,
     }
 }
 

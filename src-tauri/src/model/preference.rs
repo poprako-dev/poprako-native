@@ -14,10 +14,19 @@ pub enum ShortcutAction {
     NextPage,
     #[serde(alias = "cycle_marker_opacity")]
     ToggleProofreadPreview,
+    CopyFromTranslation,
     InsertRecentSymbol,
     InsertFavoriteOne,
     InsertFavoriteTwo,
     InsertFavoriteThree,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ProofreadPreviewVisibility {
+    #[default]
+    Visible,
+    Dimmed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -85,6 +94,17 @@ fn shortcut(action: ShortcutAction, key: &str, control: bool, alt: bool, shift: 
     }
 }
 
+#[must_use]
+pub fn copy_from_translation_shortcut() -> Shortcut {
+    shortcut(
+        ShortcutAction::CopyFromTranslation,
+        "KeyE",
+        true,
+        false,
+        false,
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct ApplicationPreference {
@@ -92,6 +112,8 @@ pub struct ApplicationPreference {
     pub special_character: Vec<SpecialCharacter>,
     pub relocation_enabled: bool,
     pub marker_opacity: f64,
+    pub auto_focus_on_create: bool,
+    pub proofread_preview_visibility: ProofreadPreviewVisibility,
 }
 
 impl Default for ApplicationPreference {
@@ -107,6 +129,7 @@ impl Default for ApplicationPreference {
                 false,
                 false,
             ),
+            copy_from_translation_shortcut(),
             shortcut(ShortcutAction::NextUnit, "Tab", false, false, false),
             shortcut(ShortcutAction::PreviousUnit, "Tab", false, false, true),
             shortcut(ShortcutAction::PreviousPage, "KeyU", true, false, false),
@@ -157,6 +180,18 @@ impl Default for ApplicationPreference {
             special_character,
             relocation_enabled: false,
             marker_opacity: 1.0,
+            auto_focus_on_create: true,
+            proofread_preview_visibility: ProofreadPreviewVisibility::Visible,
         }
     }
+}
+
+/// Serialized shape shared by every preference migration stage before the translator update.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LegacyPreference {
+    pub shortcut: Vec<Shortcut>,
+    pub special_character: Vec<SpecialCharacter>,
+    pub relocation_enabled: bool,
+    pub marker_opacity: f64,
 }

@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::complex::archive::path::logical_path;
 use crate::data::archive::{ArchiveComic, ArchiveDocument, ArchiveImage, ArchivePage, ArchiveUnit};
 use crate::result::{AppError, AppResult};
-use crate::value::validation::{normalize_body, position, validate_coordinate};
+use crate::value::validation::{normalize_body, normalize_note, position, validate_coordinate};
 
 #[derive(Serialize, Deserialize)]
 struct NativePage {
@@ -45,6 +45,10 @@ pub fn normalize_units(units: &mut [ArchiveUnit], contiguous: bool) -> AppResult
         unit.translated_text = normalize_body(&unit.translated_text);
 
         unit.proofread_text = normalize_body(&unit.proofread_text);
+
+        unit.typography_note = normalize_note(unit.typography_note.as_deref());
+
+        unit.translation_note = normalize_note(unit.translation_note.as_deref());
     }
 
     Ok(())
@@ -91,6 +95,8 @@ fn has_unknown(value: &Value) -> bool {
                                 "translated_text",
                                 "proofread_text",
                                 "is_proofread",
+                                "typography_note",
+                                "translation_note",
                             ],
                         )
                     })

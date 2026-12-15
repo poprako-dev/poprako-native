@@ -32,6 +32,8 @@ fn fixture() -> ArchiveDocument {
                 translated_text: "  a\n\nb ".to_owned(),
                 proofread_text: "校对".to_owned(),
                 is_proofread: false,
+                typography_note: Some(" 小字\n".to_owned()),
+                translation_note: Some("翻校备注".to_owned()),
             }],
         }],
         warnings: Vec::new(),
@@ -153,6 +155,43 @@ fn legacy_snake_and_camel_are_strictly_separate() -> AppResult<()> {
         String::from_utf8_lossy(camel).replace("\"isProofread\":false", "\"is_proofread\":false");
 
     assert!(json::parse_prk(mixed.as_bytes()).is_err());
+
+    Ok(())
+}
+
+#[test]
+fn legacy_and_old_native_files_keep_optional_notes_strictly() -> AppResult<()> {
+    let snake = br#"{"comic_id":"c","comic_title":"T","chapter_id":"h","chapter_index":0,"pages":[{"page_id":"p","page_index":0,"units":[{"unit_id":"u","unit_index":0,"page_id":"p","page_index":0,"x_coord":0.5,"y_coord":0.5,"is_bubble":true,"is_proofread":false,"translated_text":"t","proofread_text":"","typography_note":" \u5d4c\u5b57 ","translation_note":" \t "}]}]}"#;
+
+    let camel = br#"{"comicId":"c","comicTitle":"T","chapterId":"h","chapterIndex":0,"pages":[{"pageId":"p","pageIndex":0,"units":[{"unitId":"u","unitIndex":0,"pageId":"p","pageIndex":0,"xCoord":0.5,"yCoord":0.5,"isBubble":true,"isProofread":false,"translatedText":"t","proofreadText":"","typographyNote":"","translationNote":"\u7ffb\u6821"}]}]}"#;
+
+    let first = json::parse_prk(snake)?;
+
+    let second = json::parse_prk(camel)?;
+
+    assert_eq!(
+        first.pages[0].units[0].typography_note.as_deref(),
+        Some(" 嵌字 ")
+    );
+
+    assert_eq!(first.pages[0].units[0].translation_note, None);
+
+    assert_eq!(second.pages[0].units[0].typography_note, None);
+
+    assert_eq!(
+        second.pages[0].units[0].translation_note.as_deref(),
+        Some("翻校")
+    );
+
+    let old_native = br#"{"format":"poprako-native","format_version":1,"coordinate_space":"display-oriented","comic":{"title":"T","subtitle":"","author":""},"pages":[{"index":0,"image":{"path":"images/001.png","original_name":"a.png","format":"png","width":1,"height":1},"units":[{"index":0,"x_coord":0.5,"y_coord":0.5,"is_bubble":true,"is_flagged":false,"translated_text":"t","proofread_text":"","is_proofread":false}]}]}"#;
+
+    let parsed = json::parse_prk(old_native)?;
+
+    assert_eq!(parsed.pages[0].units[0].typography_note, None);
+
+    assert_eq!(parsed.pages[0].units[0].translation_note, None);
+
+    assert!(parsed.warnings.is_empty());
 
     Ok(())
 }

@@ -53,7 +53,7 @@ impl Run<ListComicInfos> for SqliteRepository {
             (SELECT COUNT(*) FROM chapter h WHERE h.comic_id = c.id) AS "chapter_count!: i64",
             (SELECT COUNT(*) FROM page p JOIN chapter h ON h.id = p.chapter_id WHERE h.comic_id = c.id) AS "page_count!: i64",
             (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id JOIN chapter h ON h.id = p.chapter_id WHERE h.comic_id = c.id) AS "unit_count!: i64",
-            (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id JOIN chapter h ON h.id = p.chapter_id WHERE h.comic_id = c.id AND u.translated_text != '') AS "translated_count!: i64",
+            (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id JOIN chapter h ON h.id = p.chapter_id WHERE h.comic_id = c.id AND (u.translated_text != '' OR u.typography_note IS NOT NULL)) AS "translated_count!: i64",
             (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id JOIN chapter h ON h.id = p.chapter_id WHERE h.comic_id = c.id AND u.is_proofread = 1) AS "proofread_count!: i64",
             (SELECT p.id FROM chapter h JOIN page p ON p.chapter_id = h.id WHERE h.comic_id = c.id ORDER BY h.position, p.position LIMIT 1) AS "cover_page_id?: String",
             (SELECT h.id FROM chapter h JOIN page p ON p.chapter_id = h.id WHERE h.comic_id = c.id ORDER BY h.position, p.position LIMIT 1) AS "cover_chapter_id?: String",

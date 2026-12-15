@@ -60,19 +60,29 @@ export function unitDraft(unit: UnitDraft): UnitDraft {
     translated_text: unit.translated_text,
     proofread_text: unit.proofread_text,
     is_proofread: unit.is_proofread,
+    typography_note: unit.typography_note,
+    translation_note: unit.translation_note,
   };
+}
+
+const blank = /^\p{White_Space}*$/u;
+
+export function normalizedNote(value: string | null): string | null {
+  if (value === null) return null;
+  return blank.test(value) ? null : value;
 }
 
 export function normalizedDraft(unit: UnitDraft): UnitDraft {
   // Match Rust char::is_whitespace; JavaScript trim also removes U+FEFF
   // and misses U+0085. Keep nonblank content and the original draft intact.
-  const blank = /^\p{White_Space}*$/u;
   return {
     ...unitDraft(unit),
     translated_text: blank.test(unit.translated_text)
       ? ""
       : unit.translated_text,
     proofread_text: blank.test(unit.proofread_text) ? "" : unit.proofread_text,
+    typography_note: normalizedNote(unit.typography_note),
+    translation_note: normalizedNote(unit.translation_note),
   };
 }
 

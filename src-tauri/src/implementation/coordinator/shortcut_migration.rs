@@ -1,9 +1,9 @@
 use sqlx::SqlitePool;
 
-use crate::complex::preference::bindings_conflict;
-use crate::implementation::coordinator::undo_migration::validate_legacy;
+use crate::complex::preference::{bindings_conflict, validate_legacy};
 use crate::model::preference::{
-    ApplicationPreference, Shortcut, ShortcutAction, ShortcutBinding, ShortcutScope,
+    ApplicationPreference, LegacyPreference, Shortcut, ShortcutAction, ShortcutBinding,
+    ShortcutScope,
 };
 use crate::result::{AppError, AppResult};
 
@@ -35,7 +35,7 @@ fn was_default(shortcut: &Shortcut) -> bool {
     })
 }
 
-fn upgrade(preference: &mut ApplicationPreference) {
+fn upgrade(preference: &mut LegacyPreference) {
     let customized: Vec<_> = preference
         .shortcut
         .iter()
@@ -46,7 +46,12 @@ fn upgrade(preference: &mut ApplicationPreference) {
     preference.shortcut = ApplicationPreference::default()
         .shortcut
         .into_iter()
-        .filter(|item| item.action != ShortcutAction::Undo)
+        .filter(|item| {
+            !matches!(
+                item.action,
+                ShortcutAction::Undo | ShortcutAction::CopyFromTranslation
+            )
+        })
         .map(|default| {
             let existing = preference
                 .shortcut
@@ -93,14 +98,14 @@ pub async fn run(pool: &SqlitePool) -> AppResult<()> {
             .await?;
 
     if let Some(payload) = payload {
-        let mut preference: ApplicationPreference =
+        let mut preference: LegacyPreference =
             serde_json::from_str(&payload).map_err(|_| AppError::RecoveryRequired)?;
 
-        validate_legacy(&preference)?;
+        validate_legacy(&preference, false).map_err(|_| AppError::RecoveryRequired)?;
 
         upgrade(&mut preference);
 
-        validate_legacy(&preference)?;
+        validate_legacy(&preference, false).map_err(|_| AppError::RecoveryRequired)?;
 
         let upgraded =
             serde_json::to_string(&preference).map_err(|_| AppError::RecoveryRequired)?;

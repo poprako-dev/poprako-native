@@ -15,6 +15,8 @@ pub struct UnitDraft {
     pub translated_text: String,
     pub proofread_text: String,
     pub is_proofread: bool,
+    pub typography_note: Option<String>,
+    pub translation_note: Option<String>,
 }
 
 impl From<&Unit> for UnitDraft {
@@ -28,6 +30,8 @@ impl From<&Unit> for UnitDraft {
             translated_text: unit.translated_text.clone(),
             proofread_text: unit.proofread_text.clone(),
             is_proofread: unit.is_proofread,
+            typography_note: unit.typography_note.clone(),
+            translation_note: unit.translation_note.clone(),
         }
     }
 }

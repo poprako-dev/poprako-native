@@ -12,6 +12,8 @@ export function editorFixture(): PageEditor {
     translated_text: `翻译 ${id}`,
     proofread_text: "",
     is_proofread: false,
+    typography_note: null,
+    translation_note: null,
     created_at: 1,
     updated_at: 1,
   }));

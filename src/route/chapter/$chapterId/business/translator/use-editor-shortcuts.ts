@@ -17,6 +17,7 @@ type Options = {
   onPage: (id: string) => void;
   onRelocation: () => void;
   onPreview: () => void;
+  onCopyFromTranslation: () => void;
   onSymbol: (text: string) => void;
 };
 
@@ -35,6 +36,7 @@ export function useEditorShortcuts(options: Options): void {
         onPage,
         onRelocation,
         onPreview,
+        onCopyFromTranslation,
         onSymbol,
       } = latest.current;
       if (disabled || session.isComposing() || shouldIgnoreEditorKey(event))
@@ -43,11 +45,7 @@ export function useEditorShortcuts(options: Options): void {
       if (state.locked || state.uncertain) return;
       if (document.querySelector('[role="dialog"],[role="alertdialog"]'))
         return;
-      if (
-        state.mode === "readonly" &&
-        document.querySelector('[aria-label="页面统计详情"]')
-      )
-        return;
+      if (document.querySelector('[aria-label="页面统计详情"]')) return;
       const shortcut = preference.shortcut.find((item) =>
         matchesEditorShortcut(event, item.binding),
       );
@@ -65,6 +63,11 @@ export function useEditorShortcuts(options: Options): void {
           "cycle_mode",
           "toggle_proofread_preview",
         ].includes(shortcut.action)
+      )
+        return;
+      if (
+        shortcut.action === "copy_from_translation" &&
+        state.mode !== "proofreading"
       )
         return;
       event.preventDefault();
@@ -115,6 +118,9 @@ export function useEditorShortcuts(options: Options): void {
           return;
         case "toggle_proofread_preview":
           onPreview();
+          return;
+        case "copy_from_translation":
+          onCopyFromTranslation();
           return;
         case "insert_recent_symbol": {
           const text =

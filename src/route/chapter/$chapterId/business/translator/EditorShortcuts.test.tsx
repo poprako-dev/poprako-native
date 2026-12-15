@@ -38,6 +38,7 @@ function Harness({ disabled = false }: { disabled?: boolean }): ReactElement {
     onPreview: () => {
       setPreview((value) => !value);
     },
+    onCopyFromTranslation: () => undefined,
     onSymbol: (text) => {
       setRequest({
         id: crypto.randomUUID(),
@@ -63,6 +64,9 @@ function Harness({ disabled = false }: { disabled?: boolean }): ReactElement {
           characters={preference.special_character}
           characterBar={null}
           symbolRequest={request}
+          annotationEditing={false}
+          copyRequest={null}
+          onCopyHandled={() => undefined}
           pending={false}
           dragging={false}
           dimmed={false}

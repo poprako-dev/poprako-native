@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | comic / chapter / page / unit / termbase / term ID | `String` | 非空 `TEXT` 主键或外键 | `string`，规范的 UUID v4，小写、带连字符 |
 | 漫画标题、章节名称、漫画作者、双阶段正文 | `String` | 非空 `TEXT` | `string`；可留空字段统一使用 `""` |
+| 嵌字注释、翻校注释 | `Option<String>` | 可空 `TEXT` | `string \| null`；空白规范化为 `null`，非空白保留原文 |
 | 页／单元顺序 | `u32` | 非负 `INTEGER` | 安全整数 `number`，最终状态为父对象内连续的 `0..N-1` |
 | 归一化坐标 | `f64` | 非空 `REAL` | `number`，有限且位于 `[0, 1]` |
 | 图片宽高 | `u32` | 正 `INTEGER` | 正整数 `number`；解码安全范围由图片决策确定 |
@@ -29,7 +30,8 @@
 - 漫画标题、章节名称和漫画作者保存时去除首尾空白、保留中间内容；规范化后标题或章节名称为空则拒绝，作者为空则保存为 `""`。
 - 空白统一按 Unicode `White_Space` 属性判断，由 Rust 执行权威规范化；不要另用一套平台或前端 trim 规则决定最终持久化结果。
 - 正文只含空白时规范为 `""`；存在非空白内容时保留全文，不 trim、不统一换行、不做 Unicode 正规化或大小写折叠。正常保存、批量修改和导入在形成本地正文时使用同一规则；旧格式解析本身的损失另由交换协议说明。
-- 文本规范化不能改变 `is_proofread`、`is_flagged` 或框内外类别。最终文本、翻译数、复制翻译到校对的空态判断遵循同一正文存在性规则。
+- 文本规范化不能改变 `is_proofread`、`is_flagged` 或框内外类别。最终文本及复制翻译到校对的空态判断遵循正文存在性规则；翻译数另计非空 `typography_note`。
+- 两种注释按同一 Unicode 空白规则判断是否存在内容：全空白保存为 `NULL`，非空白原样保留（不 trim、不统一换行）；注释规范化不改变正文、`is_proofread`、`is_flagged` 或框内外类别。
 - 输入时的短暂空白属于前端草稿；本规则定义持久化事实，不要求每次键入空格就裁剪输入框。保存回执只规范化提交后未再编辑的字段，后续输入保持原样，具体协调见保存契约。
 - 可留空文本的完整读模型字段必须存在；写入 `""` 明确表示清空。局部更新中的“不修改”应使用专门命令或显式操作表达，不将 `null` 再用作清空正文的第二种表示。
 
@@ -67,7 +69,7 @@
 | `comic` | `id`、`title`、`author`、创建／修改时间 | 标题非空；作者可为空字符串 |
 | `chapter` | `id`、`comic_id`、`title`、`position`、创建／修改时间 | comic 外键删除级联；名称非空；`UNIQUE(comic_id, position)` |
 | `page` | `id`；`chapter_id`、`position`、`unit_revision`；图片组成字段；创建／修改时间 | chapter 外键，父级删除级联；`UNIQUE(chapter_id, position)`；位置非负 |
-| `unit` | `id`；`page_id`、`position`；坐标、三项布尔值、双阶段正文、创建／修改时间 | page 外键，父级删除级联；`UNIQUE(page_id, position)`；坐标范围和布尔值检查 |
+| `unit` | `id`；`page_id`、`position`；坐标、三项布尔值、双阶段正文、两种可空注释、创建／修改时间 | page 外键，父级删除级联；`UNIQUE(page_id, position)`；坐标范围和布尔值检查 |
 | `work_position` | `chapter_id`；`last_opened_at`、可空 `page_id` / `unit_id`、`mode` | 每个 chapter 最多一行；chapter 外键删除级联；页面／单元简单外键可置空；mode 限于三种编辑模式 |
 | `application_preference` | 固定单行键 `singleton = 1`；非空 `payload` | payload 为经过 Rust 类型校验的完整偏好 JSON，不提供任意 key/value 写入接口 |
 
@@ -103,8 +105,9 @@
 - 简单外键只保障引用存在，不能证明归属正确。避免给包含 chapter 主键的复合外键直接套用 `ON DELETE SET NULL`。数据库删除动作的触发顺序不作为工作位置恢复逻辑；本方案不依赖可能被中间级联顺序触发的跨引用 CHECK，先由用例显式清理与修复。[外键与删除动作](https://www.sqlite.org/foreignkeys.html)
 - 删除所记 unit 前清除其引用；删除所记 page 前清除对应单元定位，在删除和重排后的同一事务中回退到剩余第一页，无页时将页面引用置空。不选中另一个碰巧占据旧序号的 unit。
 - 清理工作引用不更新 `last_opened_at`；内容删除依照第 3 节更新父级内容时间。删除 chapter 时一并删除工作位置，不删除全局偏好。
-- 偏好 JSON 由有明确字段的 Rust 数据结构表达，包括快捷键、特殊字符及其收藏／顺序、重定位和标记透明度；界面固定浅色，不保存主题；读取后返回完整有效值。无已存偏好时使用统一默认值，首次修改后持久化。
-- JSON 字段升级纳入数据库版本迁移；解析或升级失败不得把原设置静默覆写为默认值。具体快捷键动作、字符项和重定位参数见 [IMPLEMENTATION.md](../IMPLEMENTATION.md#32-偏好与默认值)。
+- 偏好 JSON 由有明确字段的 Rust 数据结构表达，包括快捷键、特殊字符及其收藏／顺序、重定位、标记透明度、创建后自动聚焦和校对预览可见性；界面固定浅色，不保存主题；读取后返回完整有效值。无已存偏好时使用统一默认值，首次修改后持久化。
+- JSON 字段升级纳入数据库版本迁移；解析或升级失败不得把原设置静默覆写为默认值。具体快捷键动作、字符项、自动聚焦和预览可见性参数见 [IMPLEMENTATION.md](../IMPLEMENTATION.md#32-偏好与默认值)。
+- 新增 `202612150001_unit_notes.sql` 为 `unit` 追加可空 `typography_note` 与 `translation_note` 列，存量行读为 `NULL`；不改写历史迁移。偏好新增字段与从初翻复制键位通过 `translator_preferences` 一次性升级写入，与升级标记同事务提交，重开不重复改写。
 - 工作位置和偏好均由 Rust 写入 SQLite，不建立 localStorage 的平行持久化来源；两者不随项目交换包导出。
 
 ## 7. 数据与接口边界

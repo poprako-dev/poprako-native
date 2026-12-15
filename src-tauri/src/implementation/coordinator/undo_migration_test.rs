@@ -4,23 +4,38 @@ use std::path::PathBuf;
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqliteConnectOptions;
 
-use crate::implementation::coordinator::preference_migration_test::database_before_shortcuts;
+use crate::implementation::coordinator::preference_migration_test::{
+    database_before_shortcuts, legacy_from_current,
+};
 use crate::implementation::coordinator::{database, shortcut_migration, undo_migration};
 use crate::model::preference::{
-    ApplicationPreference, ShortcutAction, ShortcutBinding, ShortcutScope, undo_shortcut,
+    ApplicationPreference, LegacyPreference, ShortcutAction, ShortcutBinding, ShortcutScope,
+    undo_shortcut,
 };
 
-fn legacy() -> ApplicationPreference {
-    let mut preference = ApplicationPreference::default();
+fn legacy() -> LegacyPreference {
+    let mut preference = legacy_from_current(&ApplicationPreference::default());
 
-    preference
-        .shortcut
-        .retain(|item| item.action != ShortcutAction::Undo);
+    preference.shortcut.retain(|item| {
+        !matches!(
+            item.action,
+            ShortcutAction::Undo | ShortcutAction::CopyFromTranslation
+        )
+    });
 
     preference
 }
 
 async fn read(pool: &SqlitePool) -> Result<ApplicationPreference, Box<dyn Error>> {
+    let payload =
+        sqlx::query_scalar!("SELECT payload FROM application_preference WHERE singleton = 1")
+            .fetch_one(pool)
+            .await?;
+
+    Ok(serde_json::from_str(&payload)?)
+}
+
+async fn read_legacy(pool: &SqlitePool) -> Result<LegacyPreference, Box<dyn Error>> {
     let payload =
         sqlx::query_scalar!("SELECT payload FROM application_preference WHERE singleton = 1")
             .fetch_one(pool)
@@ -45,8 +60,24 @@ async fn write(
     Ok(())
 }
 
+async fn write_legacy(
+    pool: &SqlitePool,
+    preference: &LegacyPreference,
+) -> Result<(), Box<dyn Error>> {
+    let payload = serde_json::to_string(preference)?;
+
+    sqlx::query!(
+        "UPDATE application_preference SET payload = ? WHERE singleton = 1",
+        payload
+    )
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
 async fn before_undo(
-    preference: &ApplicationPreference,
+    preference: &LegacyPreference,
 ) -> Result<(PathBuf, PathBuf, SqlitePool), Box<dyn Error>> {
     let (directory, path) =
         database_before_shortcuts(&serde_json::to_string(preference)?, true).await?;
@@ -103,11 +134,32 @@ async fn undo_migration_preserves_custom_settings_and_unbinding() -> Result<(), 
 
     let saved = read(&pool).await?;
 
-    assert_eq!(saved.shortcut[0].action, ShortcutAction::Undo);
+    let mut shortcuts = saved.shortcut.clone();
 
-    assert_eq!(saved.shortcut[0].binding, ShortcutBinding::Unbound);
+    assert_eq!(shortcuts[0].action, ShortcutAction::Undo);
 
-    assert_eq!(&saved.shortcut[1..], original.shortcut.as_slice());
+    assert_eq!(shortcuts[0].binding, ShortcutBinding::Unbound);
+
+    shortcuts.remove(0);
+
+    let copy_position = shortcuts
+        .iter()
+        .position(|item| item.action == ShortcutAction::CopyFromTranslation)
+        .ok_or("missing copy shortcut")?;
+
+    let copy = shortcuts.remove(copy_position);
+
+    assert_eq!(
+        copy.binding,
+        ApplicationPreference::default()
+            .shortcut
+            .into_iter()
+            .find(|item| item.action == ShortcutAction::CopyFromTranslation)
+            .ok_or("missing default copy shortcut")?
+            .binding
+    );
+
+    assert_eq!(shortcuts, original.shortcut);
 
     assert_eq!(saved.special_character, original.special_character);
 
@@ -157,7 +209,7 @@ async fn undo_migration_rolls_back_payload_when_marker_fails() -> Result<(), Box
 
     assert!(database::open(&path).await.is_err());
 
-    assert_eq!(read(&pool).await?, original);
+    assert_eq!(read_legacy(&pool).await?, original);
 
     assert!(!undo_migration::completed(&pool).await?);
 
@@ -193,23 +245,25 @@ async fn undo_migration_rejects_incomplete_or_duplicate_actions_without_reset()
 
     duplicate.shortcut[1] = duplicate.shortcut[0].clone();
 
-    for invalid in [missing, duplicate, ApplicationPreference::default()] {
-        write(&pool, &invalid).await?;
+    let with_undo = legacy_from_current(&ApplicationPreference::default());
+
+    for invalid in [missing, duplicate, with_undo] {
+        write_legacy(&pool, &invalid).await?;
 
         assert!(database::open(&path).await.is_err());
 
-        assert_eq!(read(&pool).await?, invalid);
+        assert_eq!(read_legacy(&pool).await?, invalid);
     }
 
-    write(&pool, &original).await?;
+    write_legacy(&pool, &original).await?;
 
     undo_migration::run(&pool).await?;
 
-    write(&pool, &original).await?;
+    write_legacy(&pool, &original).await?;
 
     assert!(database::open(&path).await.is_err());
 
-    assert_eq!(read(&pool).await?, original);
+    assert_eq!(read_legacy(&pool).await?, original);
 
     pool.close().await;
 

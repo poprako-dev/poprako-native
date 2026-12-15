@@ -15,6 +15,8 @@ const initial: ApplicationPreference = {
   special_character: [],
   relocation_enabled: false,
   marker_opacity: 1,
+  auto_focus_on_create: true,
+  proofread_preview_visibility: "visible",
 };
 vi.mock("@/route/business/preference-context", () => ({
   usePreference: () => ({ preference: initial, save: mock.save }),

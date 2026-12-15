@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT p.id, COUNT(u.id) AS \"unit_count!: i64\", COALESCE(SUM(u.translated_text != ''), 0) AS \"translated_count!: i64\", COALESCE(SUM(u.is_proofread), 0) AS \"proofread_count!: i64\", COALESCE(SUM(u.is_flagged), 0) AS \"flagged_count!: i64\", COALESCE(SUM(u.translated_text != '' AND u.proofread_text != '' AND u.translated_text != u.proofread_text), 0) AS \"edited_count!: i64\", COALESCE(SUM(u.translated_text = '' AND u.proofread_text != ''), 0) AS \"proofreader_append_count!: i64\" FROM page p LEFT JOIN unit u ON u.page_id = p.id WHERE p.chapter_id = ? GROUP BY p.id ORDER BY p.position",
+  "query": "SELECT p.id, COUNT(u.id) AS \"unit_count!: i64\", COALESCE(SUM(u.translated_text != '' OR u.typography_note IS NOT NULL), 0) AS \"translated_count!: i64\", COALESCE(SUM(u.is_proofread), 0) AS \"proofread_count!: i64\", COALESCE(SUM(u.is_flagged), 0) AS \"flagged_count!: i64\", COALESCE(SUM(u.translated_text != '' AND u.proofread_text != '' AND u.translated_text != u.proofread_text), 0) AS \"edited_count!: i64\", COALESCE(SUM(u.translated_text = '' AND u.proofread_text != ''), 0) AS \"proofreader_append_count!: i64\" FROM page p LEFT JOIN unit u ON u.page_id = p.id WHERE p.chapter_id = ? GROUP BY p.id ORDER BY p.position",
   "describe": {
     "columns": [
       {
@@ -64,5 +64,5 @@
       false
     ]
   },
-  "hash": "e38e4f735cb62e23773f0a39a9732093e10a16b6fd64aad6b757259f83b22f26"
+  "hash": "18a2cebb384430b8689838aeae988ae00d0add0c2f1f953042603453fbfa3d19"
 }

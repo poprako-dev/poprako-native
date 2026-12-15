@@ -6,7 +6,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use uuid::Uuid;
 
 use crate::implementation::coordinator::database;
-use crate::model::preference::{ApplicationPreference, ShortcutAction};
+use crate::model::preference::{ApplicationPreference, LegacyPreference, ShortcutAction};
 
 pub async fn database_before_shortcuts(
     payload: &str,
@@ -59,6 +59,15 @@ pub async fn legacy_database(payload: &str) -> Result<(PathBuf, PathBuf), Box<dy
     database_before_shortcuts(payload, false).await
 }
 
+pub fn legacy_from_current(preference: &ApplicationPreference) -> LegacyPreference {
+    LegacyPreference {
+        shortcut: preference.shortcut.clone(),
+        special_character: preference.special_character.clone(),
+        relocation_enabled: preference.relocation_enabled,
+        marker_opacity: preference.marker_opacity,
+    }
+}
+
 fn legacy_payload(theme: &str) -> Result<(ApplicationPreference, String), Box<dyn Error>> {
     let preference = ApplicationPreference {
         relocation_enabled: true,
@@ -66,11 +75,14 @@ fn legacy_payload(theme: &str) -> Result<(ApplicationPreference, String), Box<dy
         ..ApplicationPreference::default()
     };
 
-    let mut legacy = preference.clone();
+    let mut legacy = legacy_from_current(&preference);
 
-    legacy
-        .shortcut
-        .retain(|item| item.action != ShortcutAction::Undo);
+    legacy.shortcut.retain(|item| {
+        !matches!(
+            item.action,
+            ShortcutAction::Undo | ShortcutAction::CopyFromTranslation
+        )
+    });
 
     let mut json = serde_json::to_value(&legacy)?;
 

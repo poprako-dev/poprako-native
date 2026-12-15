@@ -1,14 +1,14 @@
 use sqlx::SqlitePool;
 
-use crate::complex::preference::{bindings_conflict, validate};
+use crate::complex::preference::{bindings_conflict, validate_legacy as validate_legacy_values};
 use crate::model::preference::{
-    ApplicationPreference, Shortcut, ShortcutAction, ShortcutBinding, undo_shortcut,
+    LegacyPreference, Shortcut, ShortcutAction, ShortcutBinding, undo_shortcut,
 };
 use crate::result::{AppError, AppResult};
 
 /// # Errors
 /// Validates exactly the pre-undo action set without accepting a partial current preference.
-pub fn validate_legacy(preference: &ApplicationPreference) -> AppResult<()> {
+pub fn validate_legacy(preference: &LegacyPreference) -> AppResult<()> {
     if preference
         .shortcut
         .iter()
@@ -24,7 +24,7 @@ pub fn validate_legacy(preference: &ApplicationPreference) -> AppResult<()> {
         binding: ShortcutBinding::Unbound,
     });
 
-    validate(&current).map_err(|_| AppError::RecoveryRequired)
+    validate_legacy_values(&current, true).map_err(|_| AppError::RecoveryRequired)
 }
 
 /// # Errors
@@ -60,7 +60,7 @@ pub async fn run(pool: &SqlitePool) -> AppResult<()> {
             .await?;
 
     if let Some(payload) = payload {
-        let mut preference: ApplicationPreference =
+        let mut preference: LegacyPreference =
             serde_json::from_str(&payload).map_err(|_| AppError::RecoveryRequired)?;
 
         validate_legacy(&preference)?;
@@ -77,7 +77,7 @@ pub async fn run(pool: &SqlitePool) -> AppResult<()> {
 
         preference.shortcut.insert(0, undo);
 
-        validate(&preference).map_err(|_| AppError::RecoveryRequired)?;
+        validate_legacy_values(&preference, true).map_err(|_| AppError::RecoveryRequired)?;
 
         let upgraded =
             serde_json::to_string(&preference).map_err(|_| AppError::RecoveryRequired)?;

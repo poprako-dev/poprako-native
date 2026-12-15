@@ -65,6 +65,8 @@ async fn fixture() -> Result<
             translated_text: "I love you".to_owned(),
             proofread_text: "校对".to_owned(),
             is_proofread: true,
+            typography_note: None,
+            translation_note: None,
         })
         .collect();
 

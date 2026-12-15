@@ -32,6 +32,8 @@ function fixture(): PageEditor {
         translated_text: "",
         proofread_text: "",
         is_proofread: false,
+        typography_note: null,
+        translation_note: null,
         created_at: 1,
         updated_at: 1,
       },
@@ -219,6 +221,38 @@ describe("editor save lifecycle", () => {
     session.setMode("readonly");
     session.edit("unit", { is_proofread: true });
     expect(session.store.getState().draft[0]?.is_proofread).toBe(false);
+    session.dispose();
+  });
+
+  it("saves nonblank notes with exact spacing, clears blank notes and undoes them", async () => {
+    const save = vi.fn<EditorApi["save"]>((snapshot) =>
+      Promise.resolve(receipt(snapshot)),
+    );
+    const session = createEditorSession(fixture(), "translation", { save });
+    session.edit("unit", {
+      typography_note: " 嵌字\n ",
+      translation_note: "讨论",
+    });
+    session.edit("unit", { translation_note: " \t" });
+    expect(await session.save()).toBe(true);
+    expect(save.mock.calls[0]?.[0].units[0]).toMatchObject({
+      typography_note: " 嵌字\n ",
+      translation_note: null,
+      is_proofread: false,
+      proofread_text: "",
+      translated_text: "",
+    });
+    expect(isDirty(session.store.getState())).toBe(false);
+    session.edit("unit", { translated_text: "正文" });
+    session.undo();
+    expect(session.store.getState().draft[0]?.translated_text).toBe("");
+    session.undo();
+    expect(session.store.getState().draft[0]?.translation_note).toBe("讨论");
+    session.undo();
+    expect(session.store.getState().draft[0]).toMatchObject({
+      typography_note: null,
+      translation_note: null,
+    });
     session.dispose();
   });
 });

@@ -4,7 +4,7 @@ use crate::complex::archive::native::normalize_units;
 use crate::complex::archive::path::logical_path;
 use crate::data::archive::{ArchiveComic, ArchiveDocument, ArchivePage, ArchiveUnit};
 use crate::result::{AppError, AppResult};
-use crate::value::validation::position;
+use crate::value::validation::{normalize_note, position};
 
 fn key<'a>(snake: &'a str, camel: &'a str, web: bool) -> &'a str {
     match web {
@@ -48,6 +48,17 @@ fn optional_text(value: &Value, snake: &str, camel: &str, web: bool) -> AppResul
     }
 }
 
+fn optional_note(value: &Value, snake: &str, camel: &str, web: bool) -> AppResult<Option<String>> {
+    if value.get(key(camel, snake, web)).is_some() {
+        return Err(AppError::InvalidInput);
+    }
+
+    match value.get(key(snake, camel, web)) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => Ok(normalize_note(Some(text(value)?.as_str()))),
+    }
+}
+
 fn parse_unit(value: &Value, page_id: &str, page_index: u32, web: bool) -> AppResult<ArchiveUnit> {
     text(field(value, "unit_id", "unitId", web)?)?;
 
@@ -83,6 +94,8 @@ fn parse_unit(value: &Value, page_id: &str, page_index: u32, web: bool) -> AppRe
         is_proofread: field(value, "is_proofread", "isProofread", web)?
             .as_bool()
             .ok_or(AppError::InvalidInput)?,
+        typography_note: optional_note(value, "typography_note", "typographyNote", web)?,
+        translation_note: optional_note(value, "translation_note", "translationNote", web)?,
     })
 }
 

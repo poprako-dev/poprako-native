@@ -74,7 +74,9 @@
           "is_flagged": false,
           "translated_text": "",
           "proofread_text": "",
-          "is_proofread": false
+          "is_proofread": false,
+          "typography_note": null,
+          "translation_note": null
         }
       ]
     }
@@ -82,7 +84,7 @@
 }
 ```
 
-- 所示字段均必需、类型严格。可留空文本用空字符串；pages/units 可为空。索引必须唯一且连续，接收数组可以无序，校验后按 index 排列。布尔字段不接受 0/1 或字符串替代。
+- 所示字段均必需、类型严格。可留空文本用空字符串；pages/units 可为空。索引必须唯一且连续，接收数组可以无序，校验后按 index 排列。布尔字段不接受 0/1 或字符串替代。`typography_note` 与 `translation_note` 为后加可选兼容字段：旧原生 v1 文件缺少它们时读为 `null`；新导出始终包含，值为字符串或 `null`，只含空白的输入导入为 `null`，非空白保留原始内容。
 - 不导出本机 ID、时间、unit_revision、工作位置、应用偏好或绝对路径；导入按既定规则重新生成身份和本次创建时间。
 - 图片 path 始终使用按当前页序生成的 images/编号.实际格式扩展名；译文 ZIP 同样保留此逻辑引用，实际图片由外部目录按顺序配齐。original_name 独立保留原始名称，不用于匹配或生成受管路径。
 - width/height 是方向校正后的显示尺寸；实际配图解码后必须相符，原图格式也须相符。旧格式没有这些声明时，从配图得到，不伪造原始元数据。
@@ -100,6 +102,7 @@
 | server/Web 页和单元序号 | 页序须连续完整；旧单元序号允许有间隔，唯一非负后按序重编为连续序号 |
 | 双阶段文本和校对确认 | 分别映射，不按当前模式过滤；合法的缺失／null 文本转为空字符串 |
 | 缺少关注字段 | 初始化 false，并在预览说明来源未携带关注信息，不能宣称恢复了丢失值 |
+| 单位注释字段 | 映射 `typography_note` / `translation_note`；缺失、null 或全空白转为 `null`，非空白保留原文，交叉命名仍按原规则拒绝 |
 | 外部身份、贡献者、comment 等非本地字段 | 不生成本地实体，不用于合并；不可保留的信息集中提示 |
 
 - 不套用旧 server 的 200 页／每页 100 单元硬上限，仍执行本地资源和数值校验。
@@ -129,7 +132,7 @@ Exported by PopRaKo Native
 
 - 导入以文件中页块顺序为准；页内正整数单元编号须唯一，允许间隔并按序重编。兼容结构行末尾的空格／Tab；保留参考解析器丢弃正文完全空行、统一换行为 LF 的已知限制，并在导入预览提示 LP 损失。
 - LP 输出预检拒绝 NUL 和会被页／单元解析器识别为结构或畸形结构的正文行；不发明私有转义让既有工具误读。原生 PRK 继续用 JSON 转义保留其能够表达的正文。语法依据为前述固定 server 版本的 `src/complex/chapter_port/export_translation.rs` 与 `src/complex/chapter_port/import_translation/label_plus.rs`。
-- LP 导出只写最终文本和四位小数坐标，是有损兼容格式；空行、精度、双阶段文本、关注与校对确认不能靠 LP 完整往返。PRK 始终是本地完整内容来源。
+- LP 导出只写最终文本和四位小数坐标，是有损兼容格式；空行、精度、双阶段文本、单位注释、关注与校对确认不能靠 LP 完整往返。PRK 始终是本地完整内容来源。
 - LP 的结构行与正文存在歧义，按参考解析器的识别规则预检；无法无歧义表示的正文返回具体页面／单元错误，不输出会被当成其他页面或单元的损坏 LP，也不静默改写正文。两文件 ZIP 的这项限制需要在导出预检结果中说明。
 - 两种 ZIP 均含 translation.prk.json、translation.lp.txt；含图包再含全部 images/ 原图。没有页面的 chapter 可以输出资料、空页面数组和合法的空 LP 文档；已有页没有 unit 仍保留其页块。
 - 只识别一个明确的根译文入口。PRK 优先，存在但损坏就失败；不能自动退回 LP。旧 assignments.txt 可忽略，不转为成员或 workflow。
@@ -158,6 +161,7 @@ Exported by PopRaKo Native
 | prepare_page_images / confirm_page_images | 目标 chapter/page、增页或换图意图、来源句柄、保留／清空选择 | 完整准备与预览后提交；换图保留 page 身份，清空单元时推进 unit_revision |
 | export_archive | chapter ID、译文／含图枚举、目标授权句柄 | 后台任务；返回可查询 task ID，不直接返回成功下载 |
 | get_preference / update_preference | 完整强类型偏好及本会话读到的偏好基线 | 事务比较基线再写单行 JSON，返回规范化完整偏好；不另加偏好版本表，不暴露任意 key/value API |
+| 单位注释（本地扩展） | 随 `UnitDraft` / `Unit` 的 `typography_note`、`translation_note` 可空字段读写 | 空白规范化为 null，非空白保留原文；随完整快照保存、撤销、搜索替换保留与 PRK 往返，不修改确认状态 |
 | choose_import_source / choose_export_destination | 有限用途枚举 | Rust 打开原生对话框；返回 cancelled 或 selected 判别联合，selected 为短期授权句柄 |
 | get_task / cancel_task | 当前进程的 task ID | 权威阶段与最终结果；取消是请求，不等于回滚；事件可丢失，查询可恢复状态 |
 | get_image_resource / get_image_tile | page ID、图片引用代次、预览规格或图块坐标 | 有限范围资源句柄；验证归属／预算，不接受任意路径，不回传 Base64 大图 |
@@ -177,12 +181,13 @@ Exported by PopRaKo Native
 ### 3.2 偏好与默认值
 
 - 固定浅色；旧偏好中的 system／light／dark 经完整校验后移除 theme，其余设置保留，损坏数据不重置。编辑模式属于每个 chapter 工作位置，不混进全局偏好。
-- 快捷键由有限 action → binding 映射组成，binding 是 unbound 或 chord 判别联合；提供恢复默认和冲突检查。默认键位、顺序和动作直接复刻 `poprako-web@46dd776` 的 `src/route/_authenticated/translator/business/preference/use-shortcuts.ts`，这 12 个既有操作在 Windows 与 macOS 均使用明确的 Ctrl；新增万能回退是例外，见下方 Issue #2 说明。
-- Ctrl＋M 切换模式，Ctrl＋L 切换重定位，Ctrl＋X 切换标记显示／淡化，Tab／Shift＋Tab 循环选择下一个／上一个标记，Ctrl＋U／D 上一／下一页，Ctrl＋Q 输入最近一次符号（未使用过时取字符表首项），Alt＋1／2／3 输入前三个优选符号，Ctrl＋S 保存。标记导航在首尾循环，切页停在边界；Escape 取消单元选择。Ctrl＋X 与工具栏眼睛按钮共享暂态，不改写 marker_opacity 偏好。
-- 单元输入框中快捷键正常生效，选择标记后滚动并聚焦输入末尾；符号插入替换选区，在 DOM 提交时恢复光标并消费请求，返回页面不会重放，也支持从画布向已选单元插入。最近符号、标记显示／淡化等工作台状态跨页保留。其他输入框、组合输入、AltGr、已处理事件、弹窗、只读统计展开、切页锁和提交待核实状态不拦截工作台键位。WKWebView 会把正常 Option 数字键报为 keyCode 229；此时按 code 匹配，并以实际 composition 状态保护正在组合的输入。只读保留标记导航、切页、模式和透明度切换，屏蔽编辑操作。
-- 旧默认键位通过一次性偏好数据升级改为 Web 键位，与旧默认不同的自定义键位／解绑保留；旧默认未绑定的符号和显示操作补齐 Web 绑定，新默认与自定义冲突时自定义优先。旧 canvas_navigation 范围升级为 editor；旧 cycle_marker_opacity action 兼容读取并序列化为 toggle_proofread_preview。升级标记与偏好写入在同一事务中，重开不会再次覆盖用户配置。
+- 快捷键由有限 action → binding 映射组成，binding 是 unbound 或 chord 判别联合；提供恢复默认和冲突检查。默认键位、顺序和动作复刻 `poprako-web@46dd776` 及其后本地适用更新（至 `5e30742`）的 `preference/use-shortcuts.ts`：12 个既有操作在 Windows 与 macOS 均使用明确的 Ctrl；新增万能回退（Issue #2）与从初翻复制 Ctrl+E 为明确扩展，共 14 个可配置动作。
+- Ctrl＋M 切换模式，Ctrl＋L 切换重定位，Ctrl＋X 切换校对预览可见性，Ctrl＋E 在校对模式从初翻复制，Tab／Shift＋Tab 循环选择下一个／上一个标记，Ctrl＋U／D 上一／下一页，Ctrl＋Q 输入最近一次符号（未使用过时取字符表首项），Alt＋1／2／3 输入前三个优选符号，Ctrl＋S 保存。标记导航在首尾循环，切页停在边界；Escape 取消单元选择。Ctrl＋X 与工具栏眼睛按钮共享持久化 `proofread_preview_visibility`（visible／dimmed，默认 visible），不改写 marker_opacity。
+- Ctrl＋E 只在可编辑校对模式且校对文本为空时把翻译文本填入校对框，不改变 `is_proofread`，DOM 提交后聚焦校对框并将光标移到末尾；复制按钮共用同一请求并在消费后清除，返回原页不重放。点击画布普通创建是否移动焦点由 `auto_focus_on_create`（默认 true）决定；Shift+点击创建始终不移动焦点。
+- 单元输入框中快捷键正常生效，选择标记后滚动并聚焦输入末尾；符号插入替换选区，在 DOM 提交时恢复光标并消费请求，返回页面不会重放，也支持从画布向已选单元插入。最近符号、校对预览可见性等工作台状态跨页保留。其他输入框、注释输入、组合输入、AltGr、已处理事件、弹窗、统计展开、切页锁和提交待核实状态不拦截工作台键位。WKWebView 会把正常 Option 数字键报为 keyCode 229；此时按 code 匹配，并以实际 composition 状态保护正在组合的输入。只读保留标记导航、切页、模式和预览可见性切换，屏蔽编辑操作。
+- 旧默认键位通过一次性偏好数据升级改为 Web 键位，与旧默认不同的自定义键位／解绑保留；旧默认未绑定的符号和显示操作补齐 Web 绑定，新默认与自定义冲突时自定义优先。旧 canvas_navigation 范围升级为 editor；旧 cycle_marker_opacity action 兼容读取并序列化为 toggle_proofread_preview。随后 `translator_preferences` 升级补齐 `copy_from_translation`（插在校对预览动作之后）、`auto_focus_on_create: true` 与 `proofread_preview_visibility: visible`；若既有自定义绑定已占用 Ctrl+E，保留原绑定并将新动作设为未绑定。各升级标记与偏好写入同事务，重开不会再次覆盖用户配置，缺失、重复或当前畸形数据不重置。
 - 特殊字符为有序的强类型条目：稳定 ID、非空字符文本、收藏布尔值；顺序即数组顺序。初始顺序为 `♪`、`「」`、`『』`、`❤`、`●`、`★`、`☆`、`♡`、`○`、`※`，全部收藏，沿用前述固定 Web 版本的 `src/hook/useSpecialChars.ts`。内置条目使用固定 ID，自定义条目使用 UUID v4；空列表合法，不把字符内容当稳定身份。
-- 重定位为 `relocation_enabled: false`，启用后选中单元时自动将画布定位到该标记；手动定位入口始终可用。另设 `marker_opacity`，有限值 `(0,1]`，默认 1。方向、缩放等暂态不是此偏好隐含字段。参考前述固定 Web 版本的 `src/route/_authenticated/translator/business/preference/use-relocation-preference.ts`。
+- 重定位为 `relocation_enabled: false`，启用后选中单元时自动将画布定位到该标记；手动定位入口始终可用。另设 `marker_opacity`，有限值 `(0,1]`，默认 1；`auto_focus_on_create: true`；`proofread_preview_visibility` 为 `visible` / `dimmed` 枚举，默认 `visible`。方向、缩放等暂态不是此偏好隐含字段。参考前述固定 Web 版本的 `src/route/_authenticated/translator/business/preference/use-relocation-preference.ts` 及后续 `use-auto-focus-preference.ts`、`use-proofread-preview-preference.ts`；Web 的 localStorage 状态在 Native 统一纳入 SQLite 偏好。
 - 偏好升级纳入数据库迁移；错误数据保留且可诊断，不静默覆盖为默认。完整字段和默认值在 Rust 结构中只有一份，生成结果向前端提供。
 
 ## 4. 第一阶段技术门禁
@@ -319,3 +324,11 @@ SQL 元数据任务现在将编译、清理与检查统一放入专用 target �
 macOS 27.0.1 arm64／WKWebView 上，使用独立应用标识 `com.poprako.native.termbase-append-smoke` 的 debug `.app` 与样例数据实测：新建 JSON 导入、全局库追加及计数、原文／译名 trim、首选译名与顺序保持、备注换行、文件内重复原文拒绝、空批次成功；Translator 仅本作库显示 ListPlus、追加新增两条、重复相同文件显示两条未变更，以及取消选择保持内容。两处按钮布局和反馈位置已目视核对。测试应用关闭后核对持久化数据库副本，确认全局与本作各两条词条、译名顺序及备注结果。
 
 本次未生成正式安装包或 DMG；Windows 原生交互、最低支持系统和压力性能仍未实测，不以宿主测试或 debug 构建替代发布门禁。
+
+### Translator 更新与单位注释验证（2026-12-15）
+
+按 `poprako-web@5e30742` 跟进全部本地适用 Translator 更新，并新增本地单位注释：`202612150001_unit_notes.sql` 为 `unit` 增加可空 `typography_note` / `translation_note`，纳入完整快照保存、规范化、搜索替换保留、统计（非空嵌字注释计入翻译进度）、恢复证据与 PRK 往返；旧原生 v1 与历史 PRK 缺少注释字段时读为 `null`。偏好新增 `auto_focus_on_create: true`、`proofread_preview_visibility: visible` 与 `copy_from_translation`（Ctrl+E），通过一次性 `translator_preferences` 迁移补齐并保留既有自定义冲突（新动作未绑定）；界面落实底部浮动操作组、全模式页面统计、自动聚焦与 Shift+点击不聚焦、校对预览持久化、从初翻复制快捷键、连续行分隔线、注释编辑开关、画布缩放条与双指捏合、平移阈值修正。
+
+`pnpm run generate`、完整 `pnpm run check` 及 `pnpm run build` 通过。完整检查含 48 个前端／脚本测试文件、215 项测试，114 项 Rust 应用测试及 5 项 Rust 风格检查器测试；含格式、类型、lint、工程规范、SQL 元数据、IPC／路由生成一致性及 Clippy。新增自动化覆盖注释保存／撤销／PRK 往返与历史解析、偏好迁移与冲突、复制快捷键隔离、自动聚焦与 Shift+点击、预览／自动聚焦持久化、注释编辑、缩放计算／缩放条／捏合、平移阈值及全模式页面统计。
+
+本次未进行 macOS／Windows 桌面实机交互、最低支持系统安装／升级或压力性能验收；不以宿主自动化与前端构建替代平台门禁。
