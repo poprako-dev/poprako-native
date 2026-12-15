@@ -60,7 +60,7 @@ pub async fn page(
 /// Returns validation, missing-content, conflict, or storage errors without changing partial state.
 pub async fn units(connection: &mut SqliteConnection, page_id: &str) -> AppResult<Vec<Unit>> {
     let rows = sqlx::query!(
-        "SELECT id, page_id, position, x_coord, y_coord, is_bubble, is_flagged, translated_text, proofread_text, is_proofread, created_at, updated_at FROM unit WHERE page_id = ? ORDER BY position",
+        "SELECT id, page_id, position, x_coord, y_coord, is_bubble, is_flagged, translated_text, proofread_text, is_proofread, typography_note, translation_note, created_at, updated_at FROM unit WHERE page_id = ? ORDER BY position",
         page_id
     ).fetch_all(&mut *connection).await?;
 
@@ -77,6 +77,8 @@ pub async fn units(connection: &mut SqliteConnection, page_id: &str) -> AppResul
                 translated_text: row.translated_text,
                 proofread_text: row.proofread_text,
                 is_proofread: row.is_proofread != 0,
+                typography_note: row.typography_note,
+                translation_note: row.translation_note,
                 created_at: checked_time(row.created_at)?,
                 updated_at: checked_time(row.updated_at)?,
             })

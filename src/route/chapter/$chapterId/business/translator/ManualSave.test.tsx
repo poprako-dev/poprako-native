@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PageEditor, SavePageUnits } from "@/bridge/generated/bindings";
 import { Canvas } from "./Canvas";
+import { CanvasActionBar } from "./CanvasActionBar";
 import { EditorToolbar } from "./EditorToolbar";
 import { LeaveGuard } from "./LeaveGuard";
 import { UnitList } from "./UnitList";
@@ -60,6 +61,7 @@ function Harness(): ReactElement {
         preview={true}
         highQuality={false}
         creationEnabled={true}
+        autoFocusOnCreate={true}
         onDelete={() => undefined}
       />
       <EditorToolbar
@@ -73,6 +75,10 @@ function Harness(): ReactElement {
         onQuality={() => undefined}
         creationEnabled={true}
         onCreation={() => undefined}
+        autoFocusOnCreate={true}
+        onAutoFocus={() => undefined}
+        annotationEditing={false}
+        onAnnotationEditing={() => undefined}
       />
       <UnitList
         state={state}
@@ -80,6 +86,9 @@ function Harness(): ReactElement {
         flagged={false}
         characters={[]}
         symbolRequest={null}
+        annotationEditing={false}
+        copyRequest={null}
+        onCopyHandled={() => undefined}
         onDelete={() => undefined}
         characterBar={{
           isEnabled: true,
@@ -89,6 +98,14 @@ function Harness(): ReactElement {
           handleGripPointerDown: () => undefined,
           dock: () => undefined,
         }}
+      />
+      <CanvasActionBar
+        state={state}
+        session={session}
+        pages={[]}
+        currentId=""
+        locked={state.locked || state.busy}
+        onPage={() => undefined}
       />
       <LeaveGuard
         session={session}

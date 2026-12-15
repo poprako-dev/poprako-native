@@ -14,6 +14,7 @@ export const shortcutLabel: Record<ShortcutAction, string> = {
   previous_page: "上一页",
   next_page: "下一页",
   toggle_proofread_preview: "切换标记透明度",
+  copy_from_translation: "从初翻复制",
   insert_recent_symbol: "输入最近一次符号",
   insert_favorite_one: "输入优选符号#1",
   insert_favorite_two: "输入优选符号#2",
@@ -22,6 +23,7 @@ export const shortcutLabel: Record<ShortcutAction, string> = {
 
 export const fixedShortcuts = [
   ["创建框内单元", "左键图片空白处"],
+  ["创建框内单元（不聚焦）", "Shift + 左键图片空白处"],
   ["创建框外单元", "右键图片空白处"],
   ["聚焦单元", "左键已有单元标记"],
   ["删除单元", "右键已有单元标记"],

@@ -13,6 +13,8 @@ pub struct Unit {
     pub translated_text: String,
     pub proofread_text: String,
     pub is_proofread: bool,
+    pub typography_note: Option<String>,
+    pub translation_note: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }

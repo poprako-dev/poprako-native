@@ -1,17 +1,23 @@
 use std::error::Error;
 
 use crate::implementation::coordinator::database;
-use crate::implementation::coordinator::preference_migration_test::database_before_shortcuts;
+use crate::implementation::coordinator::preference_migration_test::{
+    database_before_shortcuts, legacy_from_current,
+};
 use crate::model::preference::{
-    ApplicationPreference, ShortcutAction, ShortcutBinding, ShortcutScope,
+    ApplicationPreference, LegacyPreference, ProofreadPreviewVisibility, ShortcutAction,
+    ShortcutBinding, ShortcutScope,
 };
 
-fn legacy_preference(macos: bool) -> ApplicationPreference {
-    let mut preference = ApplicationPreference::default();
+fn legacy_preference(macos: bool) -> LegacyPreference {
+    let mut preference = legacy_from_current(&ApplicationPreference::default());
 
-    preference
-        .shortcut
-        .retain(|item| item.action != ShortcutAction::Undo);
+    preference.shortcut.retain(|item| {
+        !matches!(
+            item.action,
+            ShortcutAction::Undo | ShortcutAction::CopyFromTranslation
+        )
+    });
 
     for shortcut in &mut preference.shortcut {
         let (key, shift, navigation) = match shortcut.action {
@@ -59,7 +65,7 @@ async fn read(pool: &sqlx::SqlitePool) -> Result<ApplicationPreference, Box<dyn 
 }
 
 fn legacy_payload(
-    preference: &ApplicationPreference,
+    preference: &LegacyPreference,
     light_applied: bool,
 ) -> Result<String, Box<dyn Error>> {
     let mut value = serde_json::to_value(preference)?;
@@ -100,6 +106,13 @@ async fn mac_and_windows_defaults_upgrade_and_survive_reopening() -> Result<(), 
         assert_eq!(
             saved.marker_opacity.to_bits(),
             original.marker_opacity.to_bits()
+        );
+
+        assert!(saved.auto_focus_on_create);
+
+        assert_eq!(
+            saved.proofread_preview_visibility,
+            ProofreadPreviewVisibility::Visible
         );
 
         pool.close().await;
@@ -155,11 +168,22 @@ async fn custom_bindings_win_conflicts_and_are_never_remigrated() -> Result<(), 
         );
     }
 
-    let undo = saved.shortcut.remove(0);
+    let Some(save) = saved
+        .shortcut
+        .iter_mut()
+        .find(|item| item.action == ShortcutAction::Save)
+    else {
+        return Err("missing save shortcut".into());
+    };
 
-    saved.shortcut = original.shortcut;
-
-    saved.shortcut.insert(0, undo);
+    save.binding = ShortcutBinding::Chord {
+        key: "KeyY".to_owned(),
+        control: false,
+        meta: true,
+        alt: true,
+        shift: false,
+        scope: ShortcutScope::Editor,
+    };
 
     let payload = serde_json::to_string(&saved)?;
 
@@ -191,6 +215,13 @@ fn defaults_match_the_web_on_every_platform() {
         (
             ShortcutAction::ToggleProofreadPreview,
             "KeyX",
+            true,
+            false,
+            false,
+        ),
+        (
+            ShortcutAction::CopyFromTranslation,
+            "KeyE",
             true,
             false,
             false,

@@ -3,9 +3,11 @@ import type { ReactElement } from "react";
 import { useStore } from "zustand";
 import { SquareArrowRight } from "lucide-react";
 import type {
+  ApplicationPreference,
   ChapterDetail,
   TerminologyContext,
 } from "@/bridge/generated/bindings";
+import type { CanvasZoom } from "@/shared/utility/page-zoom";
 import { TerminologyLookup } from "@/route/business/terminology/TerminologyLookup";
 import { useTermbaseExport } from "@/route/business/terminology/use-termbase-export";
 import { TermbaseExportNotice } from "@/route/business/terminology/TermbaseExportNotice";
@@ -24,7 +26,8 @@ import { UnitList } from "./UnitList";
 import { EditorToolbar } from "./EditorToolbar";
 import { EditorToolbox } from "./EditorToolbox";
 import { EditorPaginator } from "./EditorPaginator";
-import { PageStatisticActions } from "./PageStatisticActions";
+import { CanvasActionBar } from "./CanvasActionBar";
+import { PageZoomBar } from "@/shared/component/PageZoomBar";
 import { pageStatistics } from "./page-statistic";
 import { usePageImage } from "./use-page-image";
 import { SearchDialog } from "./SearchDialog";
@@ -32,6 +35,7 @@ import { useDetachableSpecialCharsBar } from "./use-detachable-special-chars-bar
 import { SpecialCharsBar } from "./SpecialCharsBar";
 import type { SymbolRequest } from "./SpecialCharsBar";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
+import type { CopyRequest } from "./use-copy-from-translation";
 import { ButtonGroup } from "@/shared/component/ButtonGroup";
 
 type EditorWorkspaceProps = {
@@ -63,9 +67,11 @@ export function EditorWorkspace({
   const { preference, save } = usePreference();
   const resource = usePageImage(detail.chapter.id, state.baseline.page.id);
   const [flagged, setFlagged] = useState(false);
-  const [preview, setPreview] = useState(true);
   const [highQuality, setHighQuality] = useState(false);
   const [creationEnabled, setCreationEnabled] = useState(true);
+  const [annotationEditing, setAnnotationEditing] = useState(false);
+  const [copyRequest, setCopyRequest] = useState<CopyRequest | null>(null);
+  const [zoom, setZoom] = useState<CanvasZoom | null>(null);
   const [deleting, setDeleting] = useState("");
   const [preferenceError, setPreferenceError] = useState("");
   const [settings, setSettings] = useState<
@@ -82,19 +88,33 @@ export function EditorWorkspace({
     interactionKey: `${state.mode}:${state.selected}`,
   });
   const stats = pageStatistics(detail.pages, state);
+  const previewVisible = preference.proofread_preview_visibility === "visible";
+  const autoFocusOnCreate = preference.auto_focus_on_create;
 
-  async function toggleRelocation(): Promise<void> {
-    try {
-      await save({
-        ...preference,
-        relocation_enabled: !preference.relocation_enabled,
+  function updatePreference(patch: Partial<ApplicationPreference>): void {
+    void save({ ...preference, ...patch })
+      .then(() => {
+        setPreferenceError("");
+      })
+      .catch((error: unknown) => {
+        setPreferenceError(
+          error instanceof Error ? error.message : "设置保存失败，请重试。",
+        );
       });
-      setPreferenceError("");
-    } catch (error) {
-      setPreferenceError(
-        error instanceof Error ? error.message : "设置保存失败，请重试。",
-      );
-    }
+  }
+
+  function toggleRelocation(): void {
+    updatePreference({ relocation_enabled: !preference.relocation_enabled });
+  }
+
+  function togglePreview(): void {
+    updatePreference({
+      proofread_preview_visibility: previewVisible ? "dimmed" : "visible",
+    });
+  }
+
+  function toggleAutoFocus(): void {
+    updatePreference({ auto_focus_on_create: !autoFocusOnCreate });
   }
 
   function requestSymbol(text: string): void {
@@ -105,8 +125,10 @@ export function EditorWorkspace({
     });
   }
 
-  function togglePreview(): void {
-    setPreview((visible) => !visible);
+  function requestCopyFromTranslation(): void {
+    const unitId = session.store.getState().selected;
+    if (!unitId) return;
+    setCopyRequest({ id: crypto.randomUUID(), unitId });
   }
 
   useEditorShortcuts({
@@ -116,10 +138,9 @@ export function EditorWorkspace({
     disabled:
       settings !== null || search || deleting !== "" || terminologyActive,
     onPage,
-    onRelocation: () => {
-      void toggleRelocation();
-    },
+    onRelocation: toggleRelocation,
     onPreview: togglePreview,
+    onCopyFromTranslation: requestCopyFromTranslation,
     onSymbol: requestSymbol,
   });
 
@@ -137,9 +158,11 @@ export function EditorWorkspace({
           imageError={resource.error}
           opacity={preference.marker_opacity}
           relocation={preference.relocation_enabled}
-          preview={preview}
+          preview={previewVisible}
           highQuality={highQuality}
           creationEnabled={creationEnabled}
+          autoFocusOnCreate={autoFocusOnCreate}
+          onZoomChange={setZoom}
           onDelete={setDeleting}
         />
         {state.mode !== "readonly" && (
@@ -177,7 +200,8 @@ export function EditorWorkspace({
             <SquareArrowRight size={20} aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="absolute top-2 right-2">
+        <div className="absolute top-2 right-2 flex items-start gap-1.5">
+          {zoom && <PageZoomBar controls={zoom} />}
           <EditorPaginator
             pages={stats}
             currentId={state.baseline.page.id}
@@ -185,16 +209,14 @@ export function EditorWorkspace({
             onPage={onPage}
           />
         </div>
-        {state.mode === "readonly" && (
-          <div className="absolute right-2 bottom-2">
-            <PageStatisticActions
-              pages={stats}
-              currentId={state.baseline.page.id}
-              locked={locked || state.busy}
-              onPage={onPage}
-            />
-          </div>
-        )}
+        <CanvasActionBar
+          state={state}
+          session={session}
+          pages={stats}
+          currentId={state.baseline.page.id}
+          locked={locked || state.busy}
+          onPage={onPage}
+        />
       </div>
       <aside
         aria-label="单元编辑栏"
@@ -204,10 +226,8 @@ export function EditorWorkspace({
           state={state}
           session={session}
           relocation={preference.relocation_enabled}
-          onRelocation={() => {
-            void toggleRelocation();
-          }}
-          preview={preview}
+          onRelocation={toggleRelocation}
+          preview={previewVisible}
           onPreview={togglePreview}
           highQuality={highQuality}
           onQuality={() => {
@@ -216,6 +236,12 @@ export function EditorWorkspace({
           creationEnabled={creationEnabled}
           onCreation={() => {
             setCreationEnabled(!creationEnabled);
+          }}
+          autoFocusOnCreate={autoFocusOnCreate}
+          onAutoFocus={toggleAutoFocus}
+          annotationEditing={annotationEditing}
+          onAnnotationEditing={() => {
+            setAnnotationEditing(!annotationEditing);
           }}
         />
         {(state.error || preferenceError) && (
@@ -248,6 +274,11 @@ export function EditorWorkspace({
             setSymbolRequest((request) =>
               request?.id === id ? null : request,
             );
+          }}
+          annotationEditing={annotationEditing}
+          copyRequest={copyRequest}
+          onCopyHandled={(id) => {
+            setCopyRequest((request) => (request?.id === id ? null : request));
           }}
           onDelete={setDeleting}
         />

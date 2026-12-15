@@ -1,6 +1,7 @@
 import type { PointerEvent, ReactElement } from "react";
 import type { UnitDraft } from "@/bridge/generated/bindings";
 import type { EditorSession, EditorState } from "./editor-session";
+import { normalizedNote } from "./editor-session";
 import { Marker, MARKER_SIZE, PIN_OFFSET } from "./Marker";
 
 type CanvasMarkerLayerProps = {
@@ -40,7 +41,8 @@ export function CanvasMarkerLayer({
         const position = moving?.id === unit.id ? moving : unit;
         const completed =
           state.mode === "translation"
-            ? Boolean(unit.translated_text.trim())
+            ? Boolean(unit.translated_text.trim()) ||
+              normalizedNote(unit.typography_note) !== null
             : unit.is_proofread;
         return (
           <button

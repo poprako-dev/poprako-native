@@ -37,6 +37,7 @@ test.each([false, true])(
       onPage: vi.fn(),
       onRelocation: vi.fn(),
       onPreview: vi.fn(),
+      onCopyFromTranslation: vi.fn(),
       onSymbol: vi.fn(),
     };
     const hook = renderHook(

@@ -303,6 +303,8 @@ export type ApplicationPreference = {
 	special_character: SpecialCharacter[],
 	relocation_enabled: boolean,
 	marker_opacity: number,
+	auto_focus_on_create: boolean,
+	proofread_preview_visibility: ProofreadPreviewVisibility,
 };
 
 export type ArchiveComic = {
@@ -496,6 +498,8 @@ export type PageInfo = {
 	proofreader_append_count: number,
 };
 
+export type ProofreadPreviewVisibility = "visible" | "dimmed";
+
 export type Recovery = "retry" | "reload" | "correct_input" | "wait_for_confirmation" | "restart";
 
 export type RemovePages = {
@@ -553,7 +557,7 @@ export type Shortcut = {
 	binding: ShortcutBinding,
 };
 
-export type ShortcutAction = "undo" | "save" | "cycle_mode" | "toggle_relocation" | "previous_unit" | "next_unit" | "previous_page" | "next_page" | "toggle_proofread_preview" | "insert_recent_symbol" | "insert_favorite_one" | "insert_favorite_two" | "insert_favorite_three";
+export type ShortcutAction = "undo" | "save" | "cycle_mode" | "toggle_relocation" | "previous_unit" | "next_unit" | "previous_page" | "next_page" | "toggle_proofread_preview" | "copy_from_translation" | "insert_recent_symbol" | "insert_favorite_one" | "insert_favorite_two" | "insert_favorite_three";
 
 export type ShortcutBinding = { kind: "unbound" } | { kind: "chord"; key: string; control: boolean; meta: boolean; alt: boolean; shift: boolean; scope: ShortcutScope };
 
@@ -640,6 +644,8 @@ export type Unit = {
 	translated_text: string,
 	proofread_text: string,
 	is_proofread: boolean,
+	typography_note: string | null,
+	translation_note: string | null,
 	created_at: number,
 	updated_at: number,
 };
@@ -653,6 +659,8 @@ export type UnitDraft = {
 	translated_text: string,
 	proofread_text: string,
 	is_proofread: boolean,
+	typography_note: string | null,
+	translation_note: string | null,
 };
 
 export type UnitReplacement = {

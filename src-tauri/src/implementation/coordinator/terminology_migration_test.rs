@@ -59,6 +59,11 @@ async fn terminology_upgrade_rolls_back_retries_and_preserves_editor_content()
         include_str!("../../../migration/202610190001_comic_chapter.sql"),
     )?;
 
+    fs::write(
+        migration.join("202612150001_unit_notes.sql"),
+        include_str!("../../../migration/202612150001_unit_notes.sql"),
+    )?;
+
     let pool = connect(&path).await?;
 
     sqlx::migrate::Migrator::new(migration.as_path())

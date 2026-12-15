@@ -58,7 +58,7 @@ impl Run<ListChapterInfos> for SqliteRepository {
             "SELECT c.id, c.comic_id, c.title, c.position, c.created_at, c.updated_at,
             (SELECT COUNT(*) FROM page p WHERE p.chapter_id = c.id) AS \"page_count!: i64\",
             (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id WHERE p.chapter_id = c.id) AS \"unit_count!: i64\",
-            (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id WHERE p.chapter_id = c.id AND u.translated_text != '') AS \"translated_count!: i64\",
+            (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id WHERE p.chapter_id = c.id AND (u.translated_text != '' OR u.typography_note IS NOT NULL)) AS \"translated_count!: i64\",
             (SELECT COUNT(*) FROM unit u JOIN page p ON p.id = u.page_id WHERE p.chapter_id = c.id AND u.is_proofread = 1) AS \"proofread_count!: i64\",
             (SELECT id FROM page WHERE chapter_id = c.id ORDER BY position LIMIT 1) AS \"cover_page_id?: String\",
             w.last_opened_at AS \"last_opened_at?: i64\"
@@ -99,7 +99,7 @@ impl Run<ReadChapterDetail> for SqliteRepository {
         let chapter = read_chapter(&mut transaction, &operation.chapter_id).await?;
 
         let rows = sqlx::query!(
-            "SELECT p.id, COUNT(u.id) AS \"unit_count!: i64\", COALESCE(SUM(u.translated_text != ''), 0) AS \"translated_count!: i64\", COALESCE(SUM(u.is_proofread), 0) AS \"proofread_count!: i64\", COALESCE(SUM(u.is_flagged), 0) AS \"flagged_count!: i64\", COALESCE(SUM(u.translated_text != '' AND u.proofread_text != '' AND u.translated_text != u.proofread_text), 0) AS \"edited_count!: i64\", COALESCE(SUM(u.translated_text = '' AND u.proofread_text != ''), 0) AS \"proofreader_append_count!: i64\" FROM page p LEFT JOIN unit u ON u.page_id = p.id WHERE p.chapter_id = ? GROUP BY p.id ORDER BY p.position",
+            "SELECT p.id, COUNT(u.id) AS \"unit_count!: i64\", COALESCE(SUM(u.translated_text != '' OR u.typography_note IS NOT NULL), 0) AS \"translated_count!: i64\", COALESCE(SUM(u.is_proofread), 0) AS \"proofread_count!: i64\", COALESCE(SUM(u.is_flagged), 0) AS \"flagged_count!: i64\", COALESCE(SUM(u.translated_text != '' AND u.proofread_text != '' AND u.translated_text != u.proofread_text), 0) AS \"edited_count!: i64\", COALESCE(SUM(u.translated_text = '' AND u.proofread_text != ''), 0) AS \"proofreader_append_count!: i64\" FROM page p LEFT JOIN unit u ON u.page_id = p.id WHERE p.chapter_id = ? GROUP BY p.id ORDER BY p.position",
             operation.chapter_id
         ).fetch_all(&mut *transaction).await?;
 

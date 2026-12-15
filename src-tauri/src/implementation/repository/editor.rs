@@ -10,7 +10,7 @@ use crate::model::unit::Unit;
 use crate::part::repository::operation::{PersistPageUnits, ReadPageEditor};
 use crate::result::{AppError, AppResult};
 use crate::value::validation::{
-    MAX_SAFE_INTEGER, normalize_body, position, validate_coordinate, validate_id,
+    MAX_SAFE_INTEGER, normalize_body, normalize_note, position, validate_coordinate, validate_id,
 };
 
 fn normalize(units: &[UnitDraft]) -> AppResult<Vec<UnitDraft>> {
@@ -34,6 +34,8 @@ fn normalize(units: &[UnitDraft]) -> AppResult<Vec<UnitDraft>> {
             Ok(UnitDraft {
                 translated_text: normalize_body(&unit.translated_text),
                 proofread_text: normalize_body(&unit.proofread_text),
+                typography_note: normalize_note(unit.typography_note.as_deref()),
+                translation_note: normalize_note(unit.translation_note.as_deref()),
                 ..unit.clone()
             })
         })
@@ -59,6 +61,8 @@ fn persisted(draft: &UnitDraft, index: u32, page_id: &str, old: Option<&Unit>, n
         translated_text: draft.translated_text.clone(),
         proofread_text: draft.proofread_text.clone(),
         is_proofread: draft.is_proofread,
+        typography_note: draft.typography_note.clone(),
+        translation_note: draft.translation_note.clone(),
         created_at: old.map_or(now, |unit| unit.created_at),
         updated_at,
     }
@@ -129,13 +133,13 @@ async fn write_difference(
 
         match old.contains_key(unit.id.as_str()) {
             true => {
-                sqlx::query!("UPDATE unit SET position = ?, x_coord = ?, y_coord = ?, is_bubble = ?, is_flagged = ?, translated_text = ?, proofread_text = ?, is_proofread = ?, updated_at = ? WHERE id = ? AND page_id = ?",
-                        position, unit.x_coord, unit.y_coord, unit.is_bubble, unit.is_flagged, unit.translated_text, unit.proofread_text, unit.is_proofread, unit.updated_at, unit.id, page_id)
+                sqlx::query!("UPDATE unit SET position = ?, x_coord = ?, y_coord = ?, is_bubble = ?, is_flagged = ?, translated_text = ?, proofread_text = ?, is_proofread = ?, typography_note = ?, translation_note = ?, updated_at = ? WHERE id = ? AND page_id = ?",
+                        position, unit.x_coord, unit.y_coord, unit.is_bubble, unit.is_flagged, unit.translated_text, unit.proofread_text, unit.is_proofread, unit.typography_note, unit.translation_note, unit.updated_at, unit.id, page_id)
                         .execute(&mut *context.0).await?;
             }
             false => {
-                sqlx::query!("INSERT INTO unit (id, page_id, position, x_coord, y_coord, is_bubble, is_flagged, translated_text, proofread_text, is_proofread, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        unit.id, page_id, position, unit.x_coord, unit.y_coord, unit.is_bubble, unit.is_flagged, unit.translated_text, unit.proofread_text, unit.is_proofread, unit.created_at, unit.updated_at)
+                sqlx::query!("INSERT INTO unit (id, page_id, position, x_coord, y_coord, is_bubble, is_flagged, translated_text, proofread_text, is_proofread, typography_note, translation_note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        unit.id, page_id, position, unit.x_coord, unit.y_coord, unit.is_bubble, unit.is_flagged, unit.translated_text, unit.proofread_text, unit.is_proofread, unit.typography_note, unit.translation_note, unit.created_at, unit.updated_at)
                         .execute(&mut *context.0).await?;
             }
         }

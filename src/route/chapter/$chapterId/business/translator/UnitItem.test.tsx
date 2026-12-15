@@ -38,6 +38,8 @@ function fixture(): PageEditor {
         translated_text: "原来的翻译",
         proofread_text: "",
         is_proofread: false,
+        typography_note: null,
+        translation_note: null,
         created_at: 1,
         updated_at: 1,
       },
@@ -49,12 +51,18 @@ type HarnessProps = {
   session: EditorSession;
   symbolRequest?: SymbolRequest | null;
   onSymbolInserted?: (id: string) => void;
+  annotationEditing?: boolean;
+  copyRequest?: { id: string; unitId: string } | null;
+  onCopyHandled?: (id: string) => void;
 };
 
 function Harness({
   session,
   symbolRequest = null,
   onSymbolInserted = () => undefined,
+  annotationEditing = false,
+  copyRequest = null,
+  onCopyHandled = () => undefined,
 }: HarnessProps): ReactElement {
   const state = useStore(session.store);
   const unit = state.draft[0];
@@ -72,6 +80,10 @@ function Harness({
         onCreation={() => undefined}
         highQuality={false}
         onQuality={() => undefined}
+        autoFocusOnCreate={true}
+        onAutoFocus={() => undefined}
+        annotationEditing={annotationEditing}
+        onAnnotationEditing={() => undefined}
       />
       <UnitItem
         unit={unit}
@@ -83,6 +95,9 @@ function Harness({
         characterBar={null}
         symbolRequest={symbolRequest}
         onSymbolInserted={onSymbolInserted}
+        annotationEditing={annotationEditing}
+        copyRequest={copyRequest}
+        onCopyHandled={onCopyHandled}
         pending={false}
         dragging={false}
         dimmed={false}
@@ -155,7 +170,7 @@ describe("unit editing from user controls", () => {
       save: () => Promise.reject(new Error("not used")),
     });
     render(<Harness session={session} />);
-    fireEvent.click(screen.getByRole("button", { name: "复制翻译到空校对" }));
+    fireEvent.click(screen.getByRole("button", { name: "从初翻复制" }));
     expect(session.store.getState().draft[0]?.proofread_text).toBe(
       "原来的翻译",
     );
@@ -163,12 +178,66 @@ describe("unit editing from user controls", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "校对 1" }), {
       target: { value: "独立的校对" },
     });
-    const copy = screen.getByRole("button", { name: "复制翻译到空校对" });
-    expect(copy instanceof HTMLButtonElement && copy.disabled).toBe(true);
-    fireEvent.click(copy);
+    expect(screen.queryByRole("button", { name: "从初翻复制" })).toBeNull();
     expect(session.store.getState().draft[0]?.proofread_text).toBe(
       "独立的校对",
     );
+    session.dispose();
+  });
+
+  it("handles a copy request once and keeps the caret at the end without confirming", () => {
+    const session = createEditorSession(fixture(), "proofreading", {
+      save: () => Promise.reject(new Error("not used")),
+    });
+    session.select("unit");
+    const handled = vi.fn();
+    render(
+      <Harness
+        session={session}
+        copyRequest={{ id: "copy", unitId: "unit" }}
+        onCopyHandled={handled}
+      />,
+    );
+    expect(session.store.getState().draft[0]?.proofread_text).toBe(
+      "原来的翻译",
+    );
+    expect(session.store.getState().draft[0]?.is_proofread).toBe(false);
+    expect(handled).toHaveBeenCalledWith("copy");
+    const input = screen.getByRole("textbox", { name: "校对 1" });
+    expect(document.activeElement).toBe(input);
+    expect(input instanceof HTMLTextAreaElement && input.selectionStart).toBe(
+      "原来的翻译".length,
+    );
+    session.dispose();
+  });
+
+  it("shows existing notes read-only and edits both notes only when annotation editing is enabled", () => {
+    const initial = fixture();
+    const first = initial.units[0];
+    if (!first) throw new Error("missing fixture");
+    first.typography_note = "原注释";
+    const session = createEditorSession(initial, "translation", {
+      save: () => Promise.reject(new Error("not used")),
+    });
+    session.select("unit");
+    const view = render(<Harness session={session} />);
+    const typography = screen.getByRole("textbox", { name: "嵌字注释 1" });
+    expect(
+      typography instanceof HTMLTextAreaElement && typography.readOnly,
+    ).toBe(true);
+    expect(screen.queryByRole("textbox", { name: "翻校注释 1" })).toBeNull();
+    view.rerender(<Harness session={session} annotationEditing={true} />);
+    const translation = screen.getByRole("textbox", { name: "翻校注释 1" });
+    expect(
+      translation instanceof HTMLTextAreaElement && translation.readOnly,
+    ).toBe(false);
+    fireEvent.change(translation, { target: { value: "待讨论" } });
+    expect(session.store.getState().draft[0]).toMatchObject({
+      typography_note: "原注释",
+      translation_note: "待讨论",
+      is_proofread: false,
+      proofread_text: "",
+    });
     session.dispose();
   });
 

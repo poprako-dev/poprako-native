@@ -4,28 +4,29 @@
 
 ## Translator
 
-参考来源：`poprako-web@46dd776`，根目录 `src/route/_authenticated/translator/business/`。这是源码迁移依据，不是构建所需的相邻目录。
+参考来源：`poprako-web@46dd776`，根目录 `src/route/_authenticated/translator/business/`，并按 `poprako-web@5e30742`（含 `7f0d750` 画布缩放、`320475f` 自动聚焦、`cfe6d10` 从初翻复制、`fb586e0` 校对预览持久化等）的本地适用 Translator 更新同步。这是源码迁移依据，不是构建所需的相邻目录。
 
 | 来源 | 生产实现保持的结构与交互 |
 | --- | --- |
 | `editor/BaseTranslatorLayout.tsx` | 左画布、右栏占 1/3 且最小 380px；portrait 上下排列，小宽度时右栏 2/5，sm 时 200px |
-| `editor/EditorCanvas.tsx` | 左上 32px 图标工具箱和独立退出；右上 96×32px 翻页器；没有业务顶栏、缩略图常驻栏或操作教程 |
-| `editor/EditorToolbar.tsx` | 模式、重定位、保存、质量、预览同序；只读隐藏保存；粗指针创建开关；保存中旋转反馈 |
-| `preference/use-shortcuts.ts`、`editor/use-editor-keyboard.ts`、`editor/keyboard-scope.ts` | 同序的全部 12 个默认键位；Ctrl 明确保留、Tab 首尾循环、文本输入中导航、符号选区插入、Escape 取消选择；弹窗／输入法隔离 |
-| `unit-list/BaseUnitItem.tsx` | 连续行、4px 粉／黄类别边、32px 序号、选中石灰底色；不使用独立卡片 |
+| `editor/EditorCanvas.tsx`、`editor/CanvasActionBar.tsx` | 左上 32px 图标工具箱和独立退出；右上缩放条与 96×32px 翻页器；右下浮动操作组含保存（可编辑模式）和页面统计（全部模式，只读附加下一修改页）；没有业务顶栏、缩略图常驻栏或操作教程 |
+| `editor/EditorToolbar.tsx`、`StatusOptionBar.tsx` | 模式、重定位、粗指针创建、自动聚焦、质量、校对预览、注释编辑同序；只读隐藏保存、创建与自动聚焦；保存中旋转反馈位于右下保存按钮 |
+| `preference/use-shortcuts.ts`、`editor/use-editor-keyboard.ts`、`editor/keyboard-scope.ts` | 全部 14 个默认键位（含万能回退与从初翻复制 Ctrl+E）；Ctrl 明确保留、Tab 首尾循环、文本输入中导航、符号选区插入、Escape 取消选择；弹窗／输入法／注释输入隔离 |
+| `unit-list/BaseUnitItem.tsx` | 连续行、4px 粉／黄类别边、32px 序号、选中石灰底色；文本区 1px、序号区 3px 共用分隔线；不使用独立卡片 |
 | `unit-list/TranslateModeUnitItem.tsx`、`AutoResizeTextarea.tsx` | 模式切换和宽度变化保持文本完整显示，自适应无边框输入、星标、完成点；选中时显示优选符号 |
-| `unit-list/ProofreadModeUnitItem.tsx` | 保留原译文，选中或已有校对时显示输入；复制、确认分开；整页确认固定在列表底部且作用于完整草稿 |
+| `unit-list/ProofreadModeUnitItem.tsx`、`use-copy-from-translation.ts` | 保留原译文，选中或已有校对时显示输入；从初翻复制按钮与 Ctrl+E 共用请求，只填空校对并把光标移至末尾，不改确认；整页确认固定在列表底部且作用于完整草稿 |
+| `unit-list/UnitAnnotationEditor.tsx` | 嵌字注释与翻校注释为独立可空字段；已有注释始终显示，开启注释编辑后仅选中单元可编辑，空内容清除 |
 | `unit-list/use-unit-reorder.ts` | 点序号切换框内外，拖动重排，预览与提交分开，Escape／取消／丢失捕获回滚；过滤只移动可见位置 |
 | `preference/use-detachable-special-chars-bar.ts` | Grip 拖出／移动、Undo2 放回、视口约束；临时位置不持久化 |
 | `unit-list/ReadOnlyDiffUnitItem.tsx`、`LineBreakOverlay.tsx` | 删除／被替换／替换／新增四种柔和差异与换行标记；只读无编辑星标 |
 | `canvas/Marker.tsx` | 圆 32px、点 8px、锚偏移 38px；框内粉、框外黄、选中蓝边、完成叶绿边；关闭预览时淡化，拖动缩放 1.1 |
-| `canvas/Canvas.tsx`、`use-canvas-interaction.ts` | 石灰 600 画布、图片最大 90%×95%；滚轮缩放 .5–5、鼠标平移与标记拖动阈值分开；24px 键盘平移、200ms 重定位；悬停最终文本，校对聚焦预览 |
+| `canvas/Canvas.tsx`、`use-canvas-interaction.ts`、`PageZoomBar.tsx` | 石灰 600 画布、图片最大 90%×95%；滚轮、双指捏合与缩放条共用 .5–5 缩放；点击 slop 3px、平移阈值 4px、标记拖动阈值 3px；Shift+点击创建不移动焦点；自动聚焦偏好控制普通创建；24px 键盘平移、200ms 重定位；悬停最终文本，校对聚焦预览 |
 | `src/shared/component/paginator/PagePicker.tsx` | 224px 浮动页列表，当前项、关注、未保存图标及总数／翻译／确认计数 |
-| `page-statistic/PageUnitStatsChart.tsx` | 只读右下统计、304px 浮层、28px 行、翻译／修改／追加；只查找后续修改页，不循环 |
+| `page-statistic/PageUnitStatsChart.tsx` | 全部模式可用的右下统计、304px 浮层、28px 行、翻译／修改／追加；只读模式下只查找后续修改页，不循环 |
 
 固定浅色变量集中在 `src/application/appearance.css`，页面外观通过 `Appearance` 上下文传入 Radix portal；弹层与页面使用同一外观。优先图标、title、aria-label 与键盘焦点，危险操作、有损交换和恢复信息保留必要文字。
 
-本地差异：自由切换三模式；移除成员、在线阶段提交；术语按下述 issue #1 扩展；图块对应本地资源。整页确认在编辑列表底部，不表达线上阶段完成。保存仍使用完整草稿、15 秒计时器和版本快照；筛选、拖动、确认不会缩减持久化快照。
+本地差异：自由切换三模式；移除成员、在线阶段提交；术语按下述 issue #1 扩展；单位注释为本地字段，不包含线上受众权限；图块对应本地资源。整页确认在编辑列表底部，不表达线上阶段完成。保存仍使用完整草稿、15 秒计时器和版本快照；筛选、拖动、确认不会缩减持久化快照。注释与正文、确认独立，随完整快照保存并可被万能回退恢复；PRK 保留注释，LP 不表达注释。
 
 统计由 Rust 页面聚合和当前页实时草稿派生，不加载全项目正文。校对修改要求双文本非空且不同，追加要求原译文为空、校对非空，确认状态独立。偏好迁移先严格校验旧 JSON，再移除 theme 并一次性升级旧默认快捷键；自定义键位与明确解绑保留，新默认冲突时自定义优先。非法枚举、重复键、未知字段或损坏数据不重置。
 
@@ -36,12 +37,15 @@
 | 操作 | Web 与 Native 默认键位 |
 | --- | --- |
 | 切换模式／重定位／标记显示与淡化 | Ctrl+M／Ctrl+L／Ctrl+X |
+| 从初翻复制（仅校对模式） | Ctrl+E |
 | 下一个／上一个标记（首尾循环） | Tab／Shift+Tab |
 | 上一／下一页（边界不循环） | Ctrl+U／Ctrl+D |
 | 最近符号／前三个优选符号 | Ctrl+Q／Alt+1、Alt+2、Alt+3 |
 | 保存／取消选择 | Ctrl+S／Escape |
 
-除下述万能回退使用 Command 外，macOS 既有操作同样使用 Control。单元输入框中正常触发，其他输入框、组合输入、AltGr、已处理事件、弹窗、只读统计展开、切页锁及提交待核实状态隔离。只读只保留导航、模式和标记显示操作。Ctrl+X 与眼睛按钮共享暂态，不递减持久化透明度；符号键与符号栏共用请求，替换选区，在 DOM 提交时恢复光标并确认消费，返回原页不重放。最近符号和标记淡化跨页保留。设置允许录制 Tab／Shift+Tab，冲突时保留原键位，并显示 Web 的固定鼠标操作表。
+除下述万能回退使用 Command 外，macOS 既有操作同样使用 Control。单元输入框中正常触发，其他输入框、注释输入、组合输入、AltGr、已处理事件、弹窗、统计展开、切页锁及提交待核实状态隔离。只读只保留导航、模式和标记显示操作。Ctrl+X 与眼睛按钮共享 `proofread_preview_visibility` 偏好（visible／dimmed），不递减 `marker_opacity`；从初翻复制仅在校对模式空校对时填写文本，不改 `is_proofread`，DOM 更新后聚焦校对框并移动光标到末尾，请求按 ID 消费且返回原页不重放。符号键与符号栏共用请求，替换选区，在 DOM 提交时恢复光标并确认消费。最近符号跨页保留。设置允许录制 Tab／Shift+Tab，冲突时保留原键位，并显示 Web 的固定鼠标操作表（含 Shift+点击创建不聚焦）。自动聚焦默认开启；关闭后普通创建不移动焦点，Shift+点击始终不移动焦点。
+
+偏好升级链在既有 Web 默认键位与万能回退后追加一次性 `translator_preferences`：新增从初翻复制（Ctrl+E）、`auto_focus_on_create: true` 与 `proofread_preview_visibility: visible`；已有自定义键位占用新默认时保留该自定义，并将新动作设为未绑定。升级标记与偏好写入同事务，损坏数据不重置。
 
 WKWebView 的 Option+3 事件形状：code=Digit3、alt=true、isComposing=false、keyCode=229。正常 Option 数字键按 code 处理，实际组合状态及其他 229 确认事件继续隔离。
 

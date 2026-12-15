@@ -15,7 +15,8 @@ export function shouldIgnoreEditorKey(event: KeyboardEvent): boolean {
   if (
     target.closest(
       '[data-app-dialog],[data-window-control],[role="dialog"],[role="alertdialog"]',
-    )
+    ) ||
+    target.closest("[data-editor-shortcuts-ignore]")
   )
     return true;
   const editable =

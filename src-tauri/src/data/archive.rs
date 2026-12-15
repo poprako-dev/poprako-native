@@ -20,6 +20,8 @@ pub struct ArchiveUnit {
     pub translated_text: String,
     pub proofread_text: String,
     pub is_proofread: bool,
+    pub typography_note: Option<String>,
+    pub translation_note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]

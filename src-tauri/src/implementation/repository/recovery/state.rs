@@ -28,7 +28,7 @@ async fn capture_units(
         serde_json::to_string(&scope.unit_ids).map_err(|_| AppError::RecoveryRequired)?;
 
     let rows = sqlx::query!(
-        "SELECT id, page_id, position, x_coord, y_coord, is_bubble, is_flagged, translated_text, proofread_text, is_proofread, created_at, updated_at FROM unit WHERE (? AND page_id IN (SELECT id FROM page WHERE chapter_id IN (SELECT value FROM json_each(?)))) OR page_id IN (SELECT value FROM json_each(?)) OR id IN (SELECT value FROM json_each(?)) ORDER BY id",
+        "SELECT id, page_id, position, x_coord, y_coord, is_bubble, is_flagged, translated_text, proofread_text, is_proofread, typography_note, translation_note, created_at, updated_at FROM unit WHERE (? AND page_id IN (SELECT id FROM page WHERE chapter_id IN (SELECT value FROM json_each(?)))) OR page_id IN (SELECT value FROM json_each(?)) OR id IN (SELECT value FROM json_each(?)) ORDER BY id",
         scope.chapter_units, chapter_ids, page_ids, unit_ids
     ).fetch_all(connection).await?;
 
@@ -45,6 +45,8 @@ async fn capture_units(
                 translated_text: row.translated_text,
                 proofread_text: row.proofread_text,
                 is_proofread: row.is_proofread != 0,
+                typography_note: row.typography_note,
+                translation_note: row.translation_note,
                 created_at: checked_integer(row.created_at)?,
                 updated_at: checked_integer(row.updated_at)?,
             })

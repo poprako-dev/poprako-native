@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO application_preference_upgrade (name) VALUES ('translator_preferences')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "9cc24c88a26a0512d5c45764a4a6aaaecf3898d783d30147bb2c77d46da323f5"
+}

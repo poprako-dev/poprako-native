@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactElement } from "react";
 import type { UnitDraft } from "@/bridge/generated/bindings";
+import { useCanvasZoom } from "@/shared/hook/use-canvas-zoom";
+import type { CanvasZoom } from "@/shared/utility/page-zoom";
 import type { EditorSession, EditorState } from "./editor-session";
 import { useCanvasWheel } from "./use-canvas-wheel";
 import type { CanvasTransform } from "./use-canvas-wheel";
+import { handleCanvasKey } from "./canvas-keyboard";
+import { useCanvasPinch } from "./use-canvas-pinch";
 import { TileLayer } from "./TileLayer";
 import { CanvasMarkerLayer } from "./CanvasMarkerLayer";
 
@@ -17,6 +21,8 @@ type CanvasProps = {
   preview: boolean;
   highQuality: boolean;
   creationEnabled: boolean;
+  autoFocusOnCreate: boolean;
+  onZoomChange?: ((zoom: CanvasZoom) => void) | undefined;
   onDelete: (id: string) => void;
 };
 
@@ -28,6 +34,7 @@ type Gesture = {
   origin: CanvasTransform;
   unit: UnitDraft | null;
   moved: boolean;
+  shiftKey: boolean;
 };
 
 export function Canvas({
@@ -40,6 +47,8 @@ export function Canvas({
   preview,
   highQuality,
   creationEnabled,
+  autoFocusOnCreate,
+  onZoomChange,
   onDelete,
 }: CanvasProps): ReactElement {
   const container = useRef<HTMLDivElement>(null);
@@ -90,6 +99,11 @@ export function Canvas({
 
   useCanvasWheel(container, image, setTransform);
 
+  const zoom = useCanvasZoom(container, transform, setTransform);
+  useEffect(() => {
+    onZoomChange?.(zoom);
+  }, [onZoomChange, zoom]);
+
   useEffect(() => {
     if (!focused || !image.current) return;
     const previous = location.current;
@@ -118,7 +132,12 @@ export function Canvas({
     }, 200);
   }, [focused, relocation, state.locateRevision]);
 
-  function add(clientX: number, clientY: number, bubble: boolean): void {
+  function add(
+    clientX: number,
+    clientY: number,
+    bubble: boolean,
+    keepFocus: boolean,
+  ): void {
     const rectangle = image.current?.getBoundingClientRect();
     if (!editable || !creationEnabled || !rectangle || failed) return;
     const x = (clientX - rectangle.left) / rectangle.width;
@@ -136,9 +155,11 @@ export function Canvas({
         translated_text: "",
         proofread_text: "",
         is_proofread: false,
+        typography_note: null,
+        translation_note: null,
       },
     ]);
-    session.select(id);
+    if (autoFocusOnCreate && !keepFocus) session.select(id);
   }
 
   function start(
@@ -173,6 +194,7 @@ export function Canvas({
       origin: transform,
       unit,
       moved: false,
+      shiftKey: event.shiftKey,
     };
     session.suspend(true, "gesture");
   }
@@ -182,9 +204,13 @@ export function Canvas({
     if (event.pointerId !== active?.pointer) return;
     const dx = event.clientX - active.x;
     const dy = event.clientY - active.y;
-    if (!active.moved && Math.hypot(dx, dy) <= (active.unit ? 3 : 8)) return;
-    active.moved = true;
+    const distance = Math.hypot(dx, dy);
+    if (!active.moved) {
+      if (distance <= 3) return;
+      active.moved = true;
+    }
     if (!active.unit) {
+      if (distance <= 4) return;
       setPanning(true);
       setTransform({
         ...active.origin,
@@ -222,7 +248,16 @@ export function Canvas({
         y_coord: position.y_coord,
       });
     if (!active.moved && active.unit) session.select(active.id);
-    if (!active.moved && !active.unit) add(event.clientX, event.clientY, true);
+    if (!active.moved && !active.unit)
+      add(event.clientX, event.clientY, true, active.shiftKey);
+    setMoving(null);
+    movingRef.current = null;
+    session.suspend(false, "gesture");
+  }
+
+  function cancelGesture(): void {
+    gesture.current = null;
+    setPanning(false);
     setMoving(null);
     movingRef.current = null;
     session.suspend(false, "gesture");
@@ -230,13 +265,16 @@ export function Canvas({
 
   function cancel(): void {
     const active = gesture.current;
-    gesture.current = null;
+    cancelGesture();
     if (active) setTransform(active.origin);
-    setPanning(false);
-    setMoving(null);
-    movingRef.current = null;
-    session.suspend(false, "gesture");
   }
+
+  useCanvasPinch({
+    containerRef: container,
+    imageRef: image,
+    setTransform,
+    onPinchStart: cancelGesture,
+  });
 
   useEffect(
     () => () => {
@@ -250,36 +288,11 @@ export function Canvas({
     <div
       ref={container}
       role="application"
-      aria-label="漫画画布，滚轮缩放，拖动画面平移，单击图片添加框内标记，右键添加框外标记"
+      aria-label="漫画画布，滚轮或双指缩放，拖动画面平移，单击图片添加框内标记，Shift+单击不聚焦，右键添加框外标记"
       tabIndex={0}
       className={`relative h-full w-full touch-none overflow-hidden bg-canvas select-none focus-visible:outline-2 focus-visible:outline-ring ${panning ? "cursor-grabbing" : "cursor-default"}`}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-          cancel();
-          return;
-        }
-        if (
-          event.target !== event.currentTarget ||
-          event.nativeEvent.isComposing ||
-          event.altKey ||
-          event.metaKey ||
-          event.ctrlKey
-        )
-          return;
-        const direction = {
-          ArrowLeft: [24, 0],
-          ArrowRight: [-24, 0],
-          ArrowUp: [0, 24],
-          ArrowDown: [0, -24],
-        }[event.key];
-        if (direction) {
-          event.preventDefault();
-          setTransform((current) => ({
-            ...current,
-            x: current.x + (direction[0] ?? 0),
-            y: current.y + (direction[1] ?? 0),
-          }));
-        }
+        handleCanvasKey(event, cancel, setTransform);
       }}
       onPointerDown={(event) => {
         start(event, null);
@@ -294,7 +307,7 @@ export function Canvas({
       }}
       onContextMenu={(event) => {
         event.preventDefault();
-        add(event.clientX, event.clientY, false);
+        add(event.clientX, event.clientY, false, false);
       }}
     >
       {!imageUrl || failed ? (

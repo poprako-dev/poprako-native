@@ -1,4 +1,5 @@
 import type { UnitDraft } from "@/bridge/generated/bindings";
+import { normalizedNote } from "./editor-session";
 
 type Entry = {
   previous: UnitDraft[];
@@ -21,7 +22,11 @@ function sameContent(left: UnitDraft, right: UnitDraft): boolean {
     left.is_flagged === right.is_flagged &&
     left.is_proofread === right.is_proofread &&
     left.translated_text === right.translated_text &&
-    left.proofread_text === right.proofread_text
+    left.proofread_text === right.proofread_text &&
+    normalizedNote(left.typography_note) ===
+      normalizedNote(right.typography_note) &&
+    normalizedNote(left.translation_note) ===
+      normalizedNote(right.translation_note)
   );
 }
 

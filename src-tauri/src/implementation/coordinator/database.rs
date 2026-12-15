@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 
 use crate::implementation::coordinator::{
-    preference_migration, shortcut_migration, undo_migration,
+    preference_migration, shortcut_migration, translator_preference_migration, undo_migration,
 };
 use crate::result::{AppError, AppResult};
 
@@ -44,6 +44,12 @@ pub async fn open(path: &Path) -> AppResult<SqlitePool> {
     }
 
     if let Err(error) = undo_migration::run(&pool).await {
+        pool.close().await;
+
+        return Err(error);
+    }
+
+    if let Err(error) = translator_preference_migration::run(&pool).await {
         pool.close().await;
 
         return Err(error);

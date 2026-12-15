@@ -43,6 +43,27 @@ describe("page counts and navigation", () => {
     expect(countUnits([])).toMatchObject({ total: 0, edited: 0, appended: 0 });
   });
 
+  it("counts nonblank typography notes as translation progress and ignores discussion notes", () => {
+    const first = editorFixture().units[0];
+    if (!first) throw new Error("missing fixture");
+    const base = {
+      ...first,
+      translated_text: "",
+      proofread_text: "",
+      typography_note: null,
+      translation_note: null,
+    };
+    expect(
+      countUnits([{ ...base, typography_note: " 小字\n " }]).translated,
+    ).toBe(1);
+    expect(
+      countUnits([{ ...base, translation_note: "待讨论" }]).translated,
+    ).toBe(0);
+    expect(
+      countUnits([{ ...base, typography_note: " \t\u3000" }]).translated,
+    ).toBe(0);
+  });
+
   it("uses live drafts only for the open page without mutating readonly content", () => {
     const fixture = editorFixture();
     const session = createEditorSession(fixture, "translation", {

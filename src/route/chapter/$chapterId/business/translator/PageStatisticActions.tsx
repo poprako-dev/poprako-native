@@ -7,15 +7,18 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { IconButton } from "@/shared/component/IconButton";
 import { useDismiss } from "@/shared/hook/use-dismiss";
 import { nextEditedPage } from "./page-statistic";
 import type { PageStatistic } from "./page-statistic";
+
+const cellClass =
+  "flex h-8 w-8 items-center justify-center text-stone-600 transition-colors hover:bg-stone-400/40 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 type PageStatisticActionsProps = {
   pages: PageStatistic[];
   currentId: string;
   locked: boolean;
+  showNextEditedPage: boolean;
   onPage: (id: string) => void;
 };
 
@@ -23,6 +26,7 @@ export function PageStatisticActions({
   pages,
   currentId,
   locked,
+  showNextEditedPage,
   onPage,
 }: PageStatisticActionsProps): ReactElement {
   const [open, setOpen] = useState(false);
@@ -51,18 +55,23 @@ export function PageStatisticActions({
   );
   const scale = Math.max(1, limit);
   return (
-    <div ref={ref} className="relative flex items-center gap-2">
-      <IconButton
-        label="页面单元统计"
-        className="translator-floating-button"
+    <div
+      ref={ref}
+      className="relative flex items-stretch divide-x divide-border"
+    >
+      <button
+        type="button"
+        title="页面单元统计"
+        aria-label="页面单元统计"
+        className={`${cellClass} ${open ? "bg-stone-400/40 text-stone-900" : ""}`}
         disabled={locked}
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
         }}
       >
-        <ChartNoAxesGantt size={16} strokeWidth={1.8} aria-hidden="true" />
-      </IconButton>
+        <ChartNoAxesGantt size={20} strokeWidth={2.25} aria-hidden="true" />
+      </button>
       {open && (
         <div
           role="region"
@@ -146,20 +155,24 @@ export function PageStatisticActions({
           ))}
         </div>
       )}
-      <IconButton
-        label="前进到下一个修改"
-        disabled={locked || open}
-        className="translator-floating-button"
-        onClick={() => {
-          const next = nextEditedPage(pages, currentId);
-          if (next) {
-            setNotice("");
-            onPage(next.id);
-          } else setNotice("后面没有修改页面");
-        }}
-      >
-        <CircleArrowRight size={20} strokeWidth={2.25} aria-hidden="true" />
-      </IconButton>
+      {showNextEditedPage && (
+        <button
+          type="button"
+          title="前进到下一个修改"
+          aria-label="前进到下一个修改"
+          disabled={locked || open}
+          className={cellClass}
+          onClick={() => {
+            const next = nextEditedPage(pages, currentId);
+            if (next) {
+              setNotice("");
+              onPage(next.id);
+            } else setNotice("后面没有修改页面");
+          }}
+        >
+          <CircleArrowRight size={20} strokeWidth={2.25} aria-hidden="true" />
+        </button>
+      )}
       {notice !== "" && (
         <span
           role="status"

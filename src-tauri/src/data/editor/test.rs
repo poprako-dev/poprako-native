@@ -18,6 +18,8 @@ fn marker_coordinates_survive_json_round_trip_exactly() -> Result<(), serde_json
                 translated_text: String::new(),
                 proofread_text: String::new(),
                 is_proofread: false,
+                typography_note: None,
+                translation_note: None,
             }],
         };
 

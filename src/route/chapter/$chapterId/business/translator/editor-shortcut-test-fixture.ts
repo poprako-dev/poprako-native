@@ -10,6 +10,7 @@ const bindings: [ShortcutAction, string, boolean, boolean, boolean][] = [
   ["cycle_mode", "KeyM", true, false, false],
   ["toggle_relocation", "KeyL", true, false, false],
   ["toggle_proofread_preview", "KeyX", true, false, false],
+  ["copy_from_translation", "KeyE", true, false, false],
   ["next_unit", "Tab", false, false, false],
   ["previous_unit", "Tab", false, false, true],
   ["previous_page", "KeyU", true, false, false],
@@ -40,6 +41,8 @@ export const preference: ApplicationPreference = {
   })),
   relocation_enabled: false,
   marker_opacity: 1,
+  auto_focus_on_create: true,
+  proofread_preview_visibility: "visible",
 };
 const fixture = editorFixture();
 export const detail: ChapterDetail = {

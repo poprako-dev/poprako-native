@@ -35,6 +35,9 @@ function Harness({
       flagged={flagged}
       characters={[]}
       symbolRequest={null}
+      annotationEditing={false}
+      copyRequest={null}
+      onCopyHandled={() => undefined}
       onDelete={() => undefined}
       characterBar={{
         isEnabled: true,

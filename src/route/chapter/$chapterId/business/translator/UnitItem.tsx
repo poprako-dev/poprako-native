@@ -12,6 +12,11 @@ import { UnitTextarea } from "./UnitTextarea";
 import { SpecialCharsBar } from "./SpecialCharsBar";
 import type { SymbolRequest } from "./SpecialCharsBar";
 import type { SpecialCharsBarController } from "./use-detachable-special-chars-bar";
+import {
+  useCopyFromTranslation,
+  type CopyRequest,
+} from "./use-copy-from-translation";
+import { UnitAnnotationEditor } from "./UnitAnnotationEditor";
 
 type UnitItemProps = {
   unit: UnitDraft;
@@ -24,6 +29,9 @@ type UnitItemProps = {
   characterBar: SpecialCharsBarController | null;
   symbolRequest: SymbolRequest | null;
   onSymbolInserted?: (id: string) => void;
+  annotationEditing: boolean;
+  copyRequest: CopyRequest | null;
+  onCopyHandled: ((id: string) => void) | undefined;
   pending: boolean;
   dragging: boolean;
   dimmed: boolean;
@@ -46,6 +54,9 @@ export function UnitItem({
   characterBar,
   symbolRequest,
   onSymbolInserted,
+  annotationEditing,
+  copyRequest,
+  onCopyHandled,
   pending,
   dragging,
   dimmed,
@@ -63,6 +74,8 @@ export function UnitItem({
   const proofreading = mode === "proofreading";
   const field = proofreading ? "proofread_text" : "translated_text";
   const showInput = !proofreading || selected || unit.proofread_text.length > 0;
+  const hasProofreadText = unit.proofread_text.trim() !== "";
+  const hasTranslatedText = unit.translated_text.trim() !== "";
   const complete =
     mode === "translation"
       ? unit.translated_text.trim().length > 0
@@ -136,11 +149,22 @@ export function UnitItem({
     onSymbolInserted?.(symbolRequest.id);
   }, [symbolRequest, unit.id, selected, readonly, insert, onSymbolInserted]);
 
+  const copyFromTranslation = useCopyFromTranslation({
+    textareaRef: input,
+    unit,
+    selected,
+    readonly,
+    proofreading,
+    session,
+    copyRequest,
+    onCopyHandled,
+  });
+
   return (
     <div
       ref={row}
       data-unit-id={unit.id}
-      className={`relative flex cursor-text items-stretch border-y border-unit-border transition-all duration-75 first:border-t-0 last:border-b-0 ${selected ? "z-10 bg-unit-selected" : "bg-transparent hover:bg-stone-100/70"} ${dimmed ? "bg-stone-100/60 opacity-40 grayscale" : ""} ${dragging ? "z-20 bg-panel outline outline-1 outline-brand-leaf shadow-md" : ""}`}
+      className={`relative flex cursor-text items-stretch border-t-0 border-b border-stone-400/70 transition-all duration-75 last:border-b-0 after:pointer-events-none after:absolute after:left-0 after:h-[3px] after:w-11 after:-bottom-[2px] after:z-20 after:bg-stone-400/70 after:content-[''] last:after:hidden ${selected ? "z-10 bg-unit-selected" : "bg-transparent hover:bg-stone-100/70"} ${dimmed ? "bg-stone-100/60 opacity-40 grayscale" : ""} ${dragging ? "z-20 bg-panel outline outline-1 outline-brand-leaf shadow-md" : ""}`}
     >
       {dragging && (
         <div
@@ -292,26 +316,18 @@ export function UnitItem({
                 }}
               />
               <div className="size-7 shrink-0">
-                {!readonly && (
+                {!readonly && !hasProofreadText && hasTranslatedText && (
                   <button
                     type="button"
                     title="从初翻复制"
-                    aria-label="复制翻译到空校对"
-                    disabled={
-                      unit.proofread_text.trim().length > 0 ||
-                      !unit.translated_text.trim()
-                    }
-                    className={`rounded p-1 text-gray-400 transition-colors hover:text-green-600 disabled:invisible ${unit.proofread_text.trim().length > 0 ? "invisible" : ""}`}
+                    aria-label="从初翻复制"
+                    className="rounded p-1 text-stone-400 transition-colors hover:text-green-600"
                     onPointerDown={(event) => {
                       event.preventDefault();
                     }}
-                    onClick={() => {
-                      session.edit(unit.id, {
-                        proofread_text: unit.translated_text,
-                      });
-                    }}
+                    onClick={copyFromTranslation}
                   >
-                    <Copy size={20} aria-hidden="true" />
+                    <Copy size={20} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -354,6 +370,12 @@ export function UnitItem({
             />
           </>
         )}
+        <UnitAnnotationEditor
+          unit={unit}
+          index={index}
+          editing={!readonly && annotationEditing && selected}
+          session={session}
+        />
       </div>
     </div>
   );
